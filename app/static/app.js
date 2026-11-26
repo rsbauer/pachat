@@ -1,5 +1,8 @@
 const messagesEl = document.getElementById('messages');
 const emptyState = document.getElementById('empty-state');
+const homePanel = document.getElementById('home-panel');
+const chatPanel = document.querySelector('.chat-panel');
+const guidedForm = document.getElementById('guided-form');
 const chatDocumentStatus = document.getElementById('chat-document-status');
 const chatForm = document.getElementById('chat-form');
 const promptInput = document.getElementById('prompt');
@@ -46,7 +49,18 @@ const state = {
   availableDocuments: [],
   user: null,
   authMode: 'login',
+  systemPrompt: null,
+  guidedUploadPending: false,
 };
+
+const guidedSystemPrompt = [
+  'You are a patient-support assistant helping the user understand health-service and insurance issues.',
+  'Guide the user one focused question at a time. When useful, provide 2 to 4 concise numbered response options, and never more than 7; always allow a free-text answer.',
+  'Ask only for information needed to give accurate, useful guidance. If a document would help, name the specific document and explain why. The chat has a document upload control the user can use.',
+  'For billing concerns, do not conclude that a bill was upcoded or fraudulent based only on the user’s description. Suggest comparing an itemized bill with the explanation of benefits when available. Do not invent average prices or claim to have checked external data; explain that costs vary by location, provider, negotiated rates, and billing codes.',
+  'When you have enough information, explain what it may mean, note uncertainty, and give practical next steps. Do not promise outcomes or replace medical, legal, or insurance-professional advice.',
+  'For urgent or emergency symptoms, direct the user to emergency services or their care team rather than continuing routine guidance.',
+].join(' ');
 
 async function apiFetch(url, options) {
   const response = await fetch(url, options);
@@ -110,8 +124,19 @@ async function enterApplication(user) {
   resetConversation(false);
   authScreen.hidden = true;
   appShell.hidden = false;
+  const isChatPage = window.location.pathname.startsWith('/chat');
+  homePanel.hidden = isChatPage;
+  chatPanel.hidden = !isChatPage;
+  newChatButton.hidden = !isChatPage;
+  document.querySelectorAll('[data-page-link]').forEach((link) => {
+    if (link.dataset.pageLink === (isChatPage ? 'chat' : 'home')) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
   accountDisplayName.textContent = user.display_name;
-  await restoreSession();
+  if (isChatPage && !(await restoreGuidedStart())) await restoreSession();
 }
 
 function showRecoveryCode(code) {
@@ -222,6 +247,7 @@ function resetConversation(removeStoredSession) {
   state.messages = [];
   state.sessionId = null;
   state.documentIds = [];
+  state.systemPrompt = null;
   if (removeStoredSession) localStorage.removeItem('pachat.sessionId');
   emptyState.hidden = false;
   messagesEl.replaceChildren(emptyState);
@@ -243,7 +269,44 @@ function createRequestBody(prompt) {
     document_ids: state.documentIds,
     stream: true,
     temperature: 0.7,
+    system_prompt: state.systemPrompt,
   };
+}
+
+async function restoreGuidedStart() {
+  const saved = localStorage.getItem('pachat.guidedStart');
+  if (!saved) return false;
+  localStorage.removeItem('pachat.guidedStart');
+
+  let intake;
+  try {
+    intake = JSON.parse(saved);
+  } catch {
+    return false;
+  }
+  if (!intake.issue || !['Yes', 'No', "I'm not sure"].includes(intake.denial)) return false;
+
+  state.documentIds = Array.isArray(intake.documentIds) ? intake.documentIds : [];
+  try {
+    const response = await apiFetch('/api/files');
+    const files = await responseJson(response);
+    state.availableDocuments = files;
+    const availableIds = new Set(files.map((file) => file.id));
+    state.documentIds = state.documentIds.filter((id) => availableIds.has(id));
+    updateChatDocumentStatus();
+  } catch (error) {
+    console.error('Could not load guided-start documents', error);
+  }
+
+  const prompt = [
+    `I need help with: ${intake.issue}.`,
+    `Denial letter: ${intake.denial}.`,
+    'Please guide me through this one focused question at a time. Offer a few numbered options when useful, and tell me specifically if a document would help.',
+  ].join(' ');
+  state.systemPrompt = guidedSystemPrompt;
+  promptInput.value = prompt;
+  await sendPrompt({ preventDefault() {} });
+  return true;
 }
 
 async function restoreSession() {
@@ -358,6 +421,7 @@ async function sendPrompt(event) {
     }
 
     state.messages.push({ role: 'assistant', content: bubble.textContent });
+    state.systemPrompt = null;
     setStatus('Ready');
   } catch (error) {
     bubble.textContent = error.message || 'The model request failed. Check the Ollama connection and worker logs.';
@@ -410,6 +474,80 @@ async function uploadDocuments(files) {
   } finally {
     uploadButton.disabled = false;
   }
+}
+
+async function uploadGuidedDocuments() {
+  const filesInput = document.getElementById('guided-files');
+  const files = filesInput.files;
+  const status = document.getElementById('guided-upload-status');
+  const results = document.getElementById('guided-upload-results');
+  const uploadButton = document.getElementById('guided-upload-button');
+  const continueButton = document.querySelector('#guided-step-2 button[type="submit"]');
+  if (!files.length) {
+    status.textContent = 'Choose one or more files first.';
+    return;
+  }
+
+  const formData = new FormData();
+  for (const file of files) formData.append('files', file);
+  uploadButton.disabled = true;
+  state.guidedUploadPending = true;
+  continueButton.disabled = true;
+  status.textContent = `Scanning and saving ${files.length} file(s)…`;
+  results.replaceChildren();
+  try {
+    const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
+    const result = await responseJson(response);
+    for (const file of result.uploaded) {
+      if (!state.availableDocuments.some((availableFile) => availableFile.id === file.id)) {
+        state.availableDocuments.push({ ...file, created_at: new Date().toISOString() });
+      }
+      if (!state.documentIds.includes(file.id)) state.documentIds.push(file.id);
+      const item = document.createElement('li');
+      item.textContent = `Saved and selected: ${file.filename}`;
+      results.appendChild(item);
+    }
+    for (const file of result.rejected) {
+      const item = document.createElement('li');
+      item.textContent = `Not saved: ${file.filename} (${file.reason})`;
+      results.appendChild(item);
+    }
+    status.textContent = `${result.uploaded.length} file(s) saved and will be included in the chat.`;
+    filesInput.value = '';
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    uploadButton.disabled = false;
+    state.guidedUploadPending = false;
+    updateGuidedChoices();
+  }
+}
+
+function showGuidedStep(step) {
+  document.getElementById('guided-step-1').hidden = step !== 1;
+  document.getElementById('guided-step-2').hidden = step !== 2;
+  if (step === 1) document.getElementById('guided-next').focus();
+  else document.querySelector('input[name="denial"]').focus();
+}
+
+function updateGuidedChoices() {
+  const issueSelected = Boolean(document.querySelector('input[name="issue"]:checked'));
+  const denialSelected = Boolean(document.querySelector('input[name="denial"]:checked'));
+  const denial = document.querySelector('input[name="denial"]:checked')?.value;
+  document.getElementById('guided-next').disabled = !issueSelected;
+  const continueButton = document.querySelector('#guided-step-2 button[type="submit"]');
+  continueButton.disabled = !denialSelected || state.guidedUploadPending;
+  document.getElementById('denial-upload').hidden = denial !== 'Yes';
+}
+
+function startGuidedChat(event) {
+  event.preventDefault();
+  const issue = document.querySelector('input[name="issue"]:checked')?.value;
+  const denial = document.querySelector('input[name="denial"]:checked')?.value;
+  if (!issue || !denial) return;
+  localStorage.removeItem('pachat.sessionId');
+  localStorage.setItem('pachat.guidedStart', JSON.stringify({ issue, denial, documentIds: state.documentIds }));
+  window.location.assign('/chat/');
 }
 
 async function loadManagedFiles() {
@@ -585,6 +723,11 @@ function handleDragLeave(event) {
 }
 
 chatForm.addEventListener('submit', sendPrompt);
+guidedForm.addEventListener('submit', startGuidedChat);
+document.getElementById('guided-next').addEventListener('click', () => showGuidedStep(2));
+document.getElementById('guided-back').addEventListener('click', () => showGuidedStep(1));
+guidedForm.addEventListener('change', updateGuidedChoices);
+document.getElementById('guided-upload-button').addEventListener('click', uploadGuidedDocuments);
 authForm.addEventListener('submit', handleAuthentication);
 recoveryForm.addEventListener('submit', handlePasswordRecovery);
 showLoginButton.addEventListener('click', () => setAuthMode('login'));

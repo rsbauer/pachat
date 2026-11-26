@@ -69,6 +69,10 @@
           </div>
         </div>
         <button id="new-chat" class="secondary-button" type="button">+ New conversation</button>
+        <nav class="primary-navigation" aria-label="Main">
+          <a href="/" data-page-link="home">Guided help</a>
+          <a href="/chat/" data-page-link="chat">Chat</a>
+        </nav>
         <nav class="account-actions" aria-label="Account">
           <button id="files-open" class="sidebar-action" type="button">My files</button>
           <button id="profile-open" class="sidebar-action" type="button">Profile and password</button>
@@ -84,6 +88,67 @@
         </div>
       </aside>
 
+      <section id="home-panel" class="home-panel" aria-labelledby="home-title" hidden>
+        <header class="home-header">
+          <p class="eyebrow">A place to start</p>
+          <h2 id="home-title">What do you need help with today?</h2>
+          <p>Choose an option to explore how the guided experience works.</p>
+        </header>
+        <form id="guided-form" class="guided-form">
+          <section id="guided-step-1" class="guided-step" aria-labelledby="issue-title">
+            <div class="guided-step-heading">
+              <span class="step-number" aria-hidden="true">01</span>
+              <div>
+                <p class="eyebrow">Choose a topic</p>
+                <h3 id="issue-title">What is happening?</h3>
+              </div>
+            </div>
+            <fieldset class="issue-options">
+              <legend class="visually-hidden">Choose the issue you need help with</legend>
+              <label class="issue-option"><input type="radio" name="issue" value="My insurance denied a service or drug" /><span>My insurance denied a service or drug</span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="I haven't received my test results" /><span>I haven't received my test results</span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="My bill seems wrong, too high, or hard to pay" /><span><strong>My bill seems wrong, too high, or hard to pay</strong><small>Duplicate charges, coding questions, or payment options</small></span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="I don't understand my coverage, benefits, or referral requirements" /><span>I don't understand my coverage, benefits, or referral requirements</span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="I have a concern about care I received" /><span><strong>I have a concern about care I received</strong><small>A provider experience, service, or follow-up issue</small></span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="I'm helping a family member" /><span>I'm helping a family member</span></label>
+              <label class="issue-option"><input type="radio" name="issue" value="Something else / I have a question" /><span>Something else / I have a question</span></label>
+            </fieldset>
+            <button id="guided-next" class="primary-button guided-primary" type="button" disabled>Continue</button>
+          </section>
+
+          <section id="guided-step-2" class="guided-step" aria-labelledby="denial-title" hidden>
+            <div class="guided-step-heading">
+              <button id="guided-back" class="back-button" type="button" aria-label="Back to issue selection">←</button>
+              <div>
+                <p class="eyebrow">A little more context</p>
+                <h3 id="denial-title">Do you have a denial letter?</h3>
+              </div>
+            </div>
+            <fieldset class="denial-options">
+              <legend class="visually-hidden">Do you have a denial letter?</legend>
+              <label class="choice-option"><input type="radio" name="denial" value="Yes" /><span>Yes</span></label>
+              <label class="choice-option"><input type="radio" name="denial" value="No" /><span>No</span></label>
+              <label class="choice-option"><input type="radio" name="denial" value="I'm not sure" /><span>I'm not sure</span></label>
+            </fieldset>
+            <div id="denial-upload" class="denial-upload" hidden>
+              <label for="guided-files">Upload your denial letter</label>
+              <p>PDF, Office, image, and text files are accepted. You can add other documents later if they would help.</p>
+              <div class="guided-upload-controls">
+                <input id="guided-files" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.tif,.txt,.rtf,.md,.markdown,.csv,.tsv,.log,.json,.xml,.yaml,.yml,.zip,text/*,image/*" />
+                <button id="guided-upload-button" class="secondary-button" type="button">Upload files</button>
+              </div>
+              <p id="guided-upload-status" class="guided-status" role="status">Uploads are scanned before they are saved.</p>
+              <ul id="guided-upload-results" class="guided-upload-results" aria-live="polite"></ul>
+            </div>
+            <p class="guided-document-note">If more information is needed, the assistant can ask for specific documents such as coverage details, insurer letters, bills, or test results. Upload only files you want it to use.</p>
+            <div class="guided-actions">
+              <button class="primary-button guided-primary" type="submit" disabled>Continue to chat</button>
+            </div>
+          </section>
+        </form>
+        <p class="home-disclaimer">For care guidance and organization. Not for emergencies or a replacement for your care team.</p>
+      </section>
+
       <section class="chat-panel" aria-label="Patient advocate chat">
         <header class="chat-header">
           <p class="eyebrow">Care support</p>
@@ -91,7 +156,7 @@
           <p class="care-note">AI responses can be incomplete and are not a substitute for advice from your care team.</p>
         </header>
         <form id="upload-form" class="intake-form">
-          <label for="document-files">Add case documents</label>
+          <label for="document-files">Add documents the assistant requested</label>
           <div id="drop-area" class="drop-area">
             <p class="drop-hint" aria-hidden="true">Drop files here, or choose them below</p>
             <div class="intake-controls">
@@ -99,7 +164,7 @@
               <button type="submit" id="upload-button">Add files</button>
             </div>
           </div>
-          <p id="upload-status" aria-live="polite">PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default; change selections in My files.</p>
+          <p id="upload-status" aria-live="polite">PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default.</p>
           <ul id="upload-results" aria-live="polite"></ul>
         </form>
         <div id="messages" class="messages" aria-live="polite">
