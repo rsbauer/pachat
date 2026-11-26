@@ -278,6 +278,9 @@ class RouteTests(unittest.TestCase):
         build_context.assert_called_once_with(user["id"], [], settings.UPLOAD_DIR, settings.FILE_ENCRYPTION_KEY)
         self.assertIn("My bill seems wrong", prepare.call_args.args[2])
         complete.assert_awaited_once()
+        system_prompt = complete.await_args.kwargs["system_prompt"]
+        self.assertIn("cannot access the internet", system_prompt)
+        self.assertIn("clear ordered steps to get it themselves", system_prompt)
         self.assertIn("Options:\n1. Unexpected charge\n2. Duplicate charge", save_assistant.call_args.args[2])
 
     @patch("routes.save_assistant_message")
