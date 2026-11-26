@@ -56,6 +56,39 @@ input:focus-visible {
   background: var(--page);
 }
 
+.session-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--page);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.loading-spinner {
+  width: 18px;
+  height: 18px;
+  display: inline-block;
+  flex: 0 0 auto;
+  border: 2px solid #c8d8d1;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spinner-rotate 800ms linear infinite;
+}
+
+@keyframes spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 .auth-layout {
   width: min(1050px, 100%);
   min-height: 620px;
@@ -893,6 +926,159 @@ input:focus-visible {
   clip-path: inset(50%);
 }
 
+.guided-conversation {
+  max-width: 760px;
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.guided-conversation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.guided-conversation-header h3 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.guided-conversation-header .auth-link {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.guided-transcript {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.guided-turn {
+  max-width: 680px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.guided-turn.user {
+  justify-self: end;
+  border-color: #c9ded6;
+  background: var(--accent-soft);
+}
+
+.guided-turn-text {
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.guided-option-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.guided-option-button {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guided-option-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.guided-option-button:disabled {
+  cursor: default;
+  opacity: 0.68;
+}
+
+.guided-option-number {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid #d5a28d;
+  border-radius: 50%;
+  color: #9c4d34;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.guided-thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.guided-answer-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  align-items: end;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.guided-answer-form textarea {
+  width: 100%;
+  min-height: 52px;
+  resize: vertical;
+  border: 1px solid #c5d5ce;
+  border-radius: 5px;
+  padding: 12px;
+  color: var(--ink);
+}
+
+.guided-answer-form .primary-button {
+  margin: 0;
+}
+
+.guided-followup-documents {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.guided-followup-documents > label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.guided-followup-documents > .guided-status {
+  margin-top: 8px;
+}
+
+.guided-followup-documents > .guided-upload-results {
+  margin-top: 8px;
+}
+
+.guided-conversation > #continue-in-chat {
+  margin-top: 18px;
+}
+
 .chat-panel {
   min-width: 0;
   min-height: 0;
@@ -1255,6 +1441,12 @@ button:disabled {
     font-size: 2rem;
   }
 
+  .guided-conversation-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
   .issue-options {
     grid-template-columns: 1fr;
   }
@@ -1314,6 +1506,14 @@ button:disabled {
 
   .denial-options {
     grid-template-columns: 1fr;
+  }
+
+  .guided-answer-form {
+    grid-template-columns: 1fr;
+  }
+
+  .guided-answer-form .primary-button {
+    justify-self: start;
   }
 
   .guided-upload-controls {

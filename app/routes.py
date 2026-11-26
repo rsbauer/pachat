@@ -39,6 +39,7 @@ from intake import (
 )
 from models import (
     ChatRequest,
+    GuidedTurnRequest,
     LoginRequest,
     PasswordUpdate,
     ProfileUpdate,
@@ -46,11 +47,26 @@ from models import (
     RecoveryRequest,
     RegisterRequest,
 )
-from ollama_client import stream_chat
+from ollama_client import complete_guided, stream_chat
 from storage import DocumentNotFoundError, SessionNotFoundError, get_session, prepare_chat, save_assistant_message
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+GUIDED_SYSTEM_PROMPT = " ".join(
+    [
+        "You are a patient-support assistant helping the user understand health-service and insurance issues.",
+        "Use the selected issue and the conversation history to decide the next most useful question; do not repeat fixed intake questions for unrelated issues.",
+        "Ask one focused question at a time. When a question has a few clear answers, use input_mode=choice and provide 2 to 4 concise, distinct options, never more than 7. Use input_mode=text when a specific detail or explanation is needed, and input_mode=both when options plus additional written detail would help.",
+        "Return kind=question with the question in text and options that match input_mode. Return kind=complete with the final practical guidance, input_mode=none, and an empty options list when enough is known. Do not keep asking questions after you can give useful guidance.",
+        "If the issue is delayed test results, do not ask about insurance denials. Ask only relevant details such as the test, when and where it was done, and when results were expected.",
+        "If a document would help, name the specific document and explain why. The user can upload requested documents during this guided flow.",
+        "For billing concerns, do not conclude that a bill was upcoded or fraudulent based only on the user's description. Do not invent average prices or claim to have checked external data; explain that costs vary by location, provider, negotiated rates, and billing codes.",
+        "Ask only for information needed to give accurate guidance. Do not request unnecessary identifiers. Do not promise outcomes or replace medical, legal, or insurance-professional advice.",
+        "For urgent or emergency symptoms, direct the user to emergency services or their care team rather than continuing routine guidance.",
+        "Output only a JSON object with exactly these keys: kind, input_mode, text, options.",
+    ]
+)
 
 
 def _public_user(user: dict) -> dict:
@@ -298,6 +314,84 @@ async def api_get_session(session_id: UUID, user: dict = Depends(get_current_use
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return session
+
+
+@router.post("/api/guided-turn")
+async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_current_user)):
+    user_message = request.message.strip()
+    if not user_message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    if request.session_id is None:
+        user_message = f"The user needs help with: {request.issue}."
+        if request.denial:
+            user_message += f" Denial letter: {request.denial}."
+        user_message += f"\n\n{request.message.strip()}"
+
+    try:
+        document_context, image_data = await run_in_threadpool(
+            build_document_context,
+            user["id"],
+            request.document_ids,
+            settings.UPLOAD_DIR,
+            settings.FILE_ENCRYPTION_KEY,
+        )
+        session_id, messages = await run_in_threadpool(
+            prepare_chat,
+            user["id"],
+            request.session_id,
+            user_message,
+            settings.OLLAMA_MODEL,
+            request.document_ids,
+        )
+    except DocumentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="A selected file is not available") from exc
+    except SessionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Session not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="A selected file is not available") from exc
+    except Exception as exc:
+        logger.exception("Failed to prepare guided session")
+        raise HTTPException(status_code=503, detail="Guided session storage is unavailable") from exc
+
+    try:
+        result = await complete_guided(
+            messages,
+            system_prompt=GUIDED_SYSTEM_PROMPT,
+            document_context=document_context,
+            image_data=image_data,
+        )
+    except Exception as exc:
+        logger.exception("Guided assistant response failed")
+        raise HTTPException(status_code=502, detail="The guided response could not be generated") from exc
+
+    assistant_message = f"Question: {result.text}" if result.kind == "question" else result.text
+    if result.options:
+        assistant_message += "\n\nOptions:\n" + "\n".join(
+            f"{index}. {option}" for index, option in enumerate(result.options, start=1)
+        )
+    if result.input_mode == "both":
+        assistant_message += "\n\nYou can also reply in your own words."
+    try:
+        await run_in_threadpool(
+            save_assistant_message,
+            user["id"],
+            session_id,
+            assistant_message,
+            settings.OLLAMA_MODEL,
+        )
+    except Exception as exc:
+        logger.exception("Failed to save guided assistant response")
+        raise HTTPException(status_code=503, detail="The guided response could not be saved") from exc
+
+    return {
+        "session_id": str(session_id),
+        "kind": result.kind,
+        "input_mode": result.input_mode,
+        "text": result.text,
+        "options": result.options,
+    }
 
 
 @router.post("/api/chat")

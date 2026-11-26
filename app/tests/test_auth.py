@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -16,7 +16,7 @@ from auth import (
     recover_account,
 )
 from config import settings
-from models import PasswordUpdate, RegisterRequest
+from models import GuidedTurnResult, PasswordUpdate, RegisterRequest
 from routes import router
 from storage import get_session
 
@@ -234,6 +234,51 @@ class RouteTests(unittest.TestCase):
         response = self.client.get("/api/models")
 
         self.assertEqual(response.status_code, 401)
+
+    def test_guided_turn_requires_login(self):
+        response = self.client.post(
+            "/api/guided-turn",
+            json={"issue": "I have a billing question", "message": "Start"},
+        )
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_guided_turn_returns_options_and_saves_readable_chat_history(self):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        session_id = uuid4()
+        result = GuidedTurnResult(
+            kind="question",
+            input_mode="choice",
+            text="What seems wrong with the bill?",
+            options=["Unexpected charge", "Duplicate charge"],
+        )
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            with (
+                patch("routes.build_document_context", return_value=("", [])) as build_context,
+                patch("routes.prepare_chat", return_value=(session_id, [{"role": "user", "content": "Start"}])) as prepare,
+                patch("routes.complete_guided", new_callable=AsyncMock, return_value=result) as complete,
+                patch("routes.save_assistant_message") as save_assistant,
+            ):
+                response = self.client.post(
+                    "/api/guided-turn",
+                    json={
+                        "issue": "My bill seems wrong, too high, or hard to pay",
+                        "message": "Please help me.",
+                    },
+                )
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["session_id"], str(session_id))
+        self.assertEqual(response.json()["kind"], "question")
+        self.assertEqual(response.json()["input_mode"], "choice")
+        self.assertEqual(response.json()["options"], result.options)
+        build_context.assert_called_once_with(user["id"], [], settings.UPLOAD_DIR, settings.FILE_ENCRYPTION_KEY)
+        self.assertIn("My bill seems wrong", prepare.call_args.args[2])
+        complete.assert_awaited_once()
+        self.assertIn("Options:\n1. Unexpected charge\n2. Duplicate charge", save_assistant.call_args.args[2])
 
     @patch("routes.save_assistant_message")
     @patch("routes.stream_chat")

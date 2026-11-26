@@ -5,6 +5,20 @@ import json
 import httpx
 
 from config import settings
+from models import GuidedTurnResult
+
+
+GUIDED_RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["question", "complete"]},
+        "input_mode": {"type": "string", "enum": ["choice", "text", "both", "none"]},
+        "text": {"type": "string"},
+        "options": {"type": "array", "items": {"type": "string"}, "maxItems": 7},
+    },
+    "required": ["kind", "input_mode", "text", "options"],
+    "additionalProperties": False,
+}
 
 
 def _build_messages(
@@ -79,3 +93,29 @@ async def stream_chat(
                     content = item["message"].get("content")
                     if content:
                         yield content
+
+
+async def complete_guided(
+    messages: list[dict],
+    system_prompt: str,
+    document_context: str = "",
+    image_data: list[str] | None = None,
+) -> GuidedTurnResult:
+    base_url = settings.OLLAMA_BASE_URL.rstrip("/")
+    payload = {
+        "model": settings.OLLAMA_MODEL,
+        "messages": _build_messages(messages, system_prompt, document_context, image_data),
+        "stream": False,
+        "format": GUIDED_RESPONSE_SCHEMA,
+        "options": {"temperature": 0.2},
+    }
+
+    async with httpx.AsyncClient(timeout=180.0) as client:
+        response = await client.post(f"{base_url}/api/chat", json=payload)
+        response.raise_for_status()
+
+    response_body = response.json()
+    if "error" in response_body:
+        raise RuntimeError(response_body["error"])
+    content = response_body.get("message", {}).get("content", "")
+    return GuidedTurnResult.model_validate_json(content)

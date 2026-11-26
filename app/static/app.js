@@ -1,8 +1,15 @@
 const messagesEl = document.getElementById('messages');
 const emptyState = document.getElementById('empty-state');
+const sessionLoading = document.getElementById('session-loading');
 const homePanel = document.getElementById('home-panel');
 const chatPanel = document.querySelector('.chat-panel');
 const guidedForm = document.getElementById('guided-form');
+const guidedConversation = document.getElementById('guided-conversation');
+const guidedTranscript = document.getElementById('guided-transcript');
+const guidedThinking = document.getElementById('guided-thinking');
+const guidedError = document.getElementById('guided-error');
+const guidedAnswerForm = document.getElementById('guided-answer-form');
+const guidedAnswerInput = document.getElementById('guided-answer-input');
 const chatDocumentStatus = document.getElementById('chat-document-status');
 const chatForm = document.getElementById('chat-form');
 const promptInput = document.getElementById('prompt');
@@ -51,6 +58,11 @@ const state = {
   authMode: 'login',
   systemPrompt: null,
   guidedUploadPending: false,
+  guidedIssue: null,
+  guidedDenial: null,
+  guidedSessionId: null,
+  guidedBusy: false,
+  guidedComplete: false,
 };
 
 const denialIssue = 'My insurance denied a service or drug';
@@ -76,6 +88,7 @@ async function apiFetch(url, options) {
 
 function showAuthentication(mode, message = '') {
   state.user = null;
+  sessionLoading.hidden = true;
   document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
   appShell.hidden = true;
   authScreen.hidden = false;
@@ -125,6 +138,7 @@ async function responseJson(response) {
 async function enterApplication(user) {
   state.user = user;
   resetConversation(false);
+  sessionLoading.hidden = true;
   authScreen.hidden = true;
   appShell.hidden = false;
   const isChatPage = window.location.pathname.startsWith('/chat');
@@ -139,7 +153,8 @@ async function enterApplication(user) {
     }
   });
   accountDisplayName.textContent = user.display_name;
-  if (isChatPage && !(await restoreGuidedStart())) await restoreSession();
+  if (isChatPage) await restoreSession();
+  else await restoreGuidedHome();
 }
 
 function showRecoveryCode(code) {
@@ -251,9 +266,14 @@ function resetConversation(removeStoredSession) {
   state.sessionId = null;
   state.documentIds = [];
   state.systemPrompt = null;
+  state.guidedSessionId = null;
+  state.guidedBusy = false;
+  state.guidedComplete = false;
   if (removeStoredSession) {
     localStorage.removeItem('pachat.sessionId');
     localStorage.removeItem('pachat.guidedSessionId');
+    localStorage.removeItem('pachat.guidedIssue');
+    localStorage.removeItem('pachat.guidedDenial');
   }
   emptyState.hidden = false;
   messagesEl.replaceChildren(emptyState);
@@ -279,41 +299,185 @@ function createRequestBody(prompt) {
   };
 }
 
-async function restoreGuidedStart() {
-  const saved = localStorage.getItem('pachat.guidedStart');
-  if (!saved) return false;
-  localStorage.removeItem('pachat.guidedStart');
+function showGuidedConversation(issue, denial = null) {
+  state.guidedIssue = issue;
+  state.guidedDenial = denial;
+  guidedForm.hidden = true;
+  guidedConversation.hidden = false;
+  document.getElementById('guided-conversation-title').textContent = issue;
+  guidedTranscript.replaceChildren();
+  guidedError.hidden = true;
+  guidedAnswerForm.hidden = true;
+  guidedThinking.hidden = true;
+  document.getElementById('continue-in-chat').hidden = true;
+}
 
-  let intake;
+function formatGuidedIntro(issue, denial) {
+  return `I need help with: ${issue}.${denial ? ` Denial letter: ${denial}.` : ''}`;
+}
+
+function parseStoredGuidedResponse(content) {
+  let text = content;
+  let options = [];
+  let inputMode = 'none';
+  const optionsMarker = '\n\nOptions:\n';
+  const optionsIndex = text.lastIndexOf(optionsMarker);
+  if (optionsIndex >= 0) {
+    options = text.slice(optionsIndex + optionsMarker.length)
+      .split('\n')
+      .map((line) => line.match(/^\d+\.\s+(.+)$/)?.[1])
+      .filter(Boolean);
+    text = text.slice(0, optionsIndex);
+    inputMode = 'choice';
+  }
+  const bothMarker = '\n\nYou can also reply in your own words.';
+  if (text.endsWith(bothMarker)) {
+    text = text.slice(0, -bothMarker.length);
+    inputMode = 'both';
+  }
+  const isQuestion = text.startsWith('Question: ');
+  if (isQuestion) {
+    text = text.slice('Question: '.length);
+    if (!options.length && inputMode === 'none') inputMode = 'text';
+  }
+  return { kind: isQuestion ? 'question' : 'complete', input_mode: inputMode, text, options };
+}
+
+function renderGuidedTurn(role, text, options = [], isCurrent = false) {
+  const turn = document.createElement('article');
+  turn.className = `guided-turn ${role}`;
+  const content = document.createElement('p');
+  content.className = 'guided-turn-text';
+  content.textContent = text;
+  turn.appendChild(content);
+
+  if (options.length) {
+    const optionList = document.createElement('div');
+    optionList.className = 'guided-option-list';
+    optionList.dataset.current = String(isCurrent);
+    optionList.setAttribute('role', 'group');
+    optionList.setAttribute('aria-label', 'Choose an answer');
+    options.forEach((option, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'guided-option-button';
+      button.disabled = !isCurrent || state.guidedBusy;
+      const number = document.createElement('span');
+      number.className = 'guided-option-number';
+      number.textContent = String(index + 1);
+      const label = document.createElement('span');
+      label.textContent = option;
+      button.append(number, label);
+      button.addEventListener('click', () => requestGuidedTurn(option));
+      optionList.appendChild(button);
+    });
+    turn.appendChild(optionList);
+  }
+
+  guidedTranscript.appendChild(turn);
+  guidedTranscript.scrollTop = guidedTranscript.scrollHeight;
+}
+
+function updateGuidedResultControls(result) {
+  state.guidedComplete = result.kind === 'complete';
+  guidedAnswerForm.hidden = result.kind !== 'question'
+    || !['text', 'both'].includes(result.input_mode);
+  document.getElementById('continue-in-chat').hidden = !state.guidedComplete;
+  document.getElementById('guided-followup-upload-button').disabled = state.guidedComplete;
+  document.getElementById('guided-followup-files').disabled = state.guidedComplete;
+  if (result.input_mode === 'both') guidedAnswerInput.placeholder = 'Add a detail, or choose an option...';
+  else guidedAnswerInput.placeholder = 'Type your answer...';
+}
+
+async function restoreGuidedHome() {
+  const sessionId = localStorage.getItem('pachat.guidedSessionId');
+  const issue = localStorage.getItem('pachat.guidedIssue');
+  if (!sessionId || !issue) return false;
+
   try {
-    intake = JSON.parse(saved);
-  } catch {
+    const response = await apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}`);
+    if (!response.ok) throw new Error('Could not restore guided session');
+    const session = await response.json();
+    state.guidedSessionId = session.id;
+    state.guidedDenial = localStorage.getItem('pachat.guidedDenial');
+    state.documentIds = (session.documents || []).map((file) => file.id);
+    state.availableDocuments = session.documents || [];
+    showGuidedConversation(issue, state.guidedDenial);
+    renderGuidedTurn('user', formatGuidedIntro(issue, state.guidedDenial));
+
+    const messages = session.messages || [];
+    const lastIndex = messages.length - 1;
+    let lastResult = null;
+    messages.forEach((message, index) => {
+      if (index === 0 && message.role === 'user') return;
+      if (message.role === 'user') {
+        renderGuidedTurn('user', message.content);
+      } else {
+        const result = parseStoredGuidedResponse(message.content);
+        renderGuidedTurn('assistant', result.text, result.options, index === lastIndex && result.kind === 'question');
+        if (index === lastIndex) lastResult = result;
+      }
+    });
+    if (lastResult) updateGuidedResultControls(lastResult);
+    else {
+      guidedError.textContent = 'This guided session has no response to continue from. Start a new session to try again.';
+      guidedError.hidden = false;
+    }
+    return true;
+  } catch (error) {
+    console.error('Could not restore guided session', error);
     return false;
   }
-  const validDenialAnswer = ['Yes', 'No', "I'm not sure"].includes(intake.denial);
-  if (!intake.issue || (intake.issue === denialIssue && !validDenialAnswer)) return false;
+}
 
-  state.documentIds = Array.isArray(intake.documentIds) ? intake.documentIds : [];
-  try {
-    const response = await apiFetch('/api/files');
-    const files = await responseJson(response);
-    state.availableDocuments = files;
-    const availableIds = new Set(files.map((file) => file.id));
-    state.documentIds = state.documentIds.filter((id) => availableIds.has(id));
-    updateChatDocumentStatus();
-  } catch (error) {
-    console.error('Could not load guided-start documents', error);
+async function requestGuidedTurn(message, initial = false) {
+  const answer = message.trim();
+  if (!answer || state.guidedBusy || state.guidedComplete) return;
+  if (!initial) {
+    guidedTranscript.querySelectorAll('.guided-option-list[data-current="true"]').forEach((list) => {
+      list.dataset.current = 'false';
+      list.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    });
+    renderGuidedTurn('user', answer);
   }
 
-  const prompt = [
-    `I need help with: ${intake.issue}.`,
-    ...(intake.denial ? [`Denial letter: ${intake.denial}.`] : []),
-    'Please guide me through this one focused question at a time. Offer a few numbered options when useful, and tell me specifically if a document would help.',
-  ].join(' ');
-  state.systemPrompt = guidedSystemPrompt;
-  promptInput.value = prompt;
-  await sendPrompt({ preventDefault() {} });
-  return true;
+  state.guidedBusy = true;
+  guidedError.hidden = true;
+  guidedThinking.hidden = false;
+  guidedAnswerForm.hidden = true;
+  try {
+    const response = await apiFetch('/api/guided-turn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        issue: state.guidedIssue,
+        denial: state.guidedDenial,
+        message: answer,
+        session_id: state.guidedSessionId,
+        document_ids: state.documentIds,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || 'The guided response could not be generated.');
+    state.guidedSessionId = result.session_id;
+    localStorage.setItem('pachat.sessionId', result.session_id);
+    localStorage.setItem('pachat.guidedSessionId', result.session_id);
+    localStorage.setItem('pachat.guidedIssue', state.guidedIssue);
+    if (state.guidedDenial) localStorage.setItem('pachat.guidedDenial', state.guidedDenial);
+    else localStorage.removeItem('pachat.guidedDenial');
+    renderGuidedTurn('assistant', result.text, result.options || [], result.kind === 'question');
+    updateGuidedResultControls(result);
+  } catch (error) {
+    guidedError.textContent = error.message || 'The guided response could not be generated.';
+    guidedError.hidden = false;
+    if (state.guidedSessionId) guidedAnswerForm.hidden = false;
+  } finally {
+    state.guidedBusy = false;
+    guidedThinking.hidden = true;
+    guidedTranscript.querySelectorAll('.guided-option-list[data-current="true"] button').forEach((button) => {
+      button.disabled = state.guidedComplete;
+    });
+  }
 }
 
 async function restoreSession() {
@@ -522,7 +686,7 @@ async function uploadGuidedDocuments() {
       item.textContent = `Not saved: ${file.filename} (${file.reason})`;
       results.appendChild(item);
     }
-    status.textContent = `${result.uploaded.length} file(s) saved and will be included in the chat.`;
+    status.textContent = `${result.uploaded.length} file(s) saved and selected for guided help.`;
     filesInput.value = '';
   } catch (error) {
     status.textContent = error.message;
@@ -547,17 +711,24 @@ function updateGuidedChoices() {
   const denial = document.querySelector('input[name="denial"]:checked')?.value;
   const nextButton = document.getElementById('guided-next');
   nextButton.disabled = !issueSelected;
-  nextButton.textContent = issue === denialIssue ? 'Continue' : 'Continue to chat';
+  nextButton.textContent = issue === denialIssue ? 'Continue' : 'Start guided help';
   const continueButton = document.querySelector('#guided-step-2 button[type="submit"]');
   continueButton.disabled = !denialSelected || state.guidedUploadPending;
   document.getElementById('denial-upload').hidden = denial !== 'Yes';
 }
 
-function beginGuidedChat(issue, denial = null) {
+function beginGuidedConversation(issue, denial = null) {
   localStorage.removeItem('pachat.sessionId');
   localStorage.removeItem('pachat.guidedSessionId');
-  localStorage.setItem('pachat.guidedStart', JSON.stringify({ issue, denial, documentIds: state.documentIds }));
-  window.location.assign('/chat/');
+  state.guidedSessionId = null;
+  state.guidedComplete = false;
+  state.systemPrompt = guidedSystemPrompt;
+  localStorage.setItem('pachat.guidedIssue', issue);
+  if (denial) localStorage.setItem('pachat.guidedDenial', denial);
+  else localStorage.removeItem('pachat.guidedDenial');
+  showGuidedConversation(issue, denial);
+  renderGuidedTurn('user', formatGuidedIntro(issue, denial));
+  requestGuidedTurn('Please help me work through this issue.', true);
 }
 
 function continueGuidedSelection() {
@@ -567,7 +738,7 @@ function continueGuidedSelection() {
     showGuidedStep(2);
     return;
   }
-  beginGuidedChat(issue);
+  beginGuidedConversation(issue);
 }
 
 function startGuidedChat(event) {
@@ -578,7 +749,91 @@ function startGuidedChat(event) {
     ? document.querySelector('input[name="denial"]:checked')?.value
     : null;
   if (issue === denialIssue && !denial) return;
-  beginGuidedChat(issue, denial);
+  beginGuidedConversation(issue, denial);
+}
+
+async function submitGuidedAnswer(event) {
+  event.preventDefault();
+  const answer = guidedAnswerInput.value.trim();
+  if (!answer || state.guidedBusy || state.guidedComplete) return;
+  guidedAnswerInput.value = '';
+  await requestGuidedTurn(answer);
+  if (guidedError.hidden) guidedAnswerInput.value = '';
+  else guidedAnswerInput.value = answer;
+}
+
+async function uploadGuidedFollowupDocuments() {
+  const filesInput = document.getElementById('guided-followup-files');
+  const files = filesInput.files;
+  const status = document.getElementById('guided-followup-upload-status');
+  const results = document.getElementById('guided-followup-upload-results');
+  const button = document.getElementById('guided-followup-upload-button');
+  if (!files.length) {
+    status.textContent = 'Choose one or more files first.';
+    return;
+  }
+
+  const formData = new FormData();
+  for (const file of files) formData.append('files', file);
+  button.disabled = true;
+  status.textContent = `Scanning and saving ${files.length} file(s)…`;
+  results.replaceChildren();
+  try {
+    const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
+    const result = await responseJson(response);
+    for (const file of result.uploaded) {
+      if (!state.availableDocuments.some((availableFile) => availableFile.id === file.id)) {
+        state.availableDocuments.push({ ...file, created_at: new Date().toISOString() });
+      }
+      if (!state.documentIds.includes(file.id)) state.documentIds.push(file.id);
+      const item = document.createElement('li');
+      item.textContent = `Saved: ${file.filename}`;
+      results.appendChild(item);
+    }
+    for (const file of result.rejected) {
+      const item = document.createElement('li');
+      item.textContent = `Not saved: ${file.filename} (${file.reason})`;
+      results.appendChild(item);
+    }
+    filesInput.value = '';
+    if (result.uploaded.length) {
+      status.textContent = 'Files saved. Sending them to the assistant…';
+      await requestGuidedTurn('I uploaded the requested document. Please review it and continue guiding me.');
+      if (guidedError.hidden) status.textContent = 'Files sent to the assistant.';
+    } else {
+      status.textContent = 'No files were saved. Check the rejected file details.';
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = state.guidedBusy || state.guidedComplete;
+  }
+}
+
+function startOverGuided() {
+  if (state.guidedBusy || state.guidedUploadPending) return;
+  localStorage.removeItem('pachat.sessionId');
+  localStorage.removeItem('pachat.guidedSessionId');
+  localStorage.removeItem('pachat.guidedIssue');
+  localStorage.removeItem('pachat.guidedDenial');
+  state.guidedSessionId = null;
+  state.guidedIssue = null;
+  state.guidedDenial = null;
+  state.guidedComplete = false;
+  state.documentIds = [];
+  state.availableDocuments = [];
+  guidedConversation.hidden = true;
+  guidedForm.hidden = false;
+  guidedForm.reset();
+  showGuidedStep(1);
+  updateGuidedChoices();
+}
+
+function continueGuidedInChat() {
+  if (!state.guidedSessionId || !state.guidedComplete) return;
+  localStorage.setItem('pachat.sessionId', state.guidedSessionId);
+  localStorage.setItem('pachat.guidedSessionId', state.guidedSessionId);
+  window.location.assign('/chat/');
 }
 
 async function loadManagedFiles() {
@@ -754,11 +1009,15 @@ function handleDragLeave(event) {
 }
 
 chatForm.addEventListener('submit', sendPrompt);
+guidedAnswerForm.addEventListener('submit', submitGuidedAnswer);
 guidedForm.addEventListener('submit', startGuidedChat);
 document.getElementById('guided-next').addEventListener('click', continueGuidedSelection);
 document.getElementById('guided-back').addEventListener('click', () => showGuidedStep(1));
 guidedForm.addEventListener('change', updateGuidedChoices);
 document.getElementById('guided-upload-button').addEventListener('click', uploadGuidedDocuments);
+document.getElementById('guided-followup-upload-button').addEventListener('click', uploadGuidedFollowupDocuments);
+document.getElementById('guided-start-over').addEventListener('click', startOverGuided);
+document.getElementById('continue-in-chat').addEventListener('click', continueGuidedInChat);
 authForm.addEventListener('submit', handleAuthentication);
 recoveryForm.addEventListener('submit', handlePasswordRecovery);
 showLoginButton.addEventListener('click', () => setAuthMode('login'));

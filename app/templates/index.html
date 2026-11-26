@@ -8,7 +8,11 @@
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <section id="auth-screen" class="auth-screen">
+    <div id="session-loading" class="session-loading" role="status" aria-live="polite">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <span>Checking your session</span>
+    </div>
+    <section id="auth-screen" class="auth-screen" hidden>
       <div class="auth-layout">
         <aside class="auth-intro">
           <div class="auth-brand">
@@ -142,10 +146,40 @@
             </div>
             <p class="guided-document-note">If more information is needed, the assistant can ask for specific documents such as coverage details, insurer letters, bills, or test results. Upload only files you want it to use.</p>
             <div class="guided-actions">
-              <button class="primary-button guided-primary" type="submit" disabled>Continue to chat</button>
+              <button class="primary-button guided-primary" type="submit" disabled>Start guided help</button>
             </div>
           </section>
         </form>
+        <section id="guided-conversation" class="guided-conversation" aria-labelledby="guided-conversation-title" hidden>
+          <header class="guided-conversation-header">
+            <div>
+              <p class="eyebrow">Guided support</p>
+              <h3 id="guided-conversation-title"></h3>
+            </div>
+            <button id="guided-start-over" class="auth-link" type="button">Choose another topic</button>
+          </header>
+          <div id="guided-transcript" class="guided-transcript" aria-live="polite" aria-relevant="additions"></div>
+          <p id="guided-thinking" class="guided-thinking" role="status" hidden>
+            <span class="loading-spinner" aria-hidden="true"></span>
+            <span>Working on the next step</span>
+          </p>
+          <p id="guided-error" class="form-error" role="alert" hidden></p>
+          <form id="guided-answer-form" class="guided-answer-form" hidden>
+            <label class="visually-hidden" for="guided-answer-input">Or type your answer</label>
+            <textarea id="guided-answer-input" rows="2" maxlength="2000" placeholder="Or type your answer..."></textarea>
+            <button id="guided-answer-submit" class="primary-button" type="submit">Send answer</button>
+          </form>
+          <div class="guided-followup-documents">
+            <label for="guided-followup-files">Upload a document the assistant requested</label>
+            <div class="guided-upload-controls">
+              <input id="guided-followup-files" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.tif,.txt,.rtf,.md,.markdown,.csv,.tsv,.log,.json,.xml,.yaml,.yml,.zip,text/*,image/*" />
+              <button id="guided-followup-upload-button" class="secondary-button" type="button">Upload files</button>
+            </div>
+            <p id="guided-followup-upload-status" class="guided-status" role="status">Uploaded files will be included with your next answer.</p>
+            <ul id="guided-followup-upload-results" class="guided-upload-results" aria-live="polite"></ul>
+          </div>
+          <button id="continue-in-chat" class="primary-button guided-primary" type="button" hidden>Continue in chat</button>
+        </section>
         <p class="home-disclaimer">For care guidance and organization. Not for emergencies or a replacement for your care team.</p>
       </section>
 
