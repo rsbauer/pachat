@@ -53,10 +53,13 @@ const state = {
   guidedUploadPending: false,
 };
 
+const denialIssue = 'My insurance denied a service or drug';
+
 const guidedSystemPrompt = [
   'You are a patient-support assistant helping the user understand health-service and insurance issues.',
-  'Guide the user one focused question at a time. When useful, provide 2 to 4 concise numbered response options, and never more than 7; always allow a free-text answer.',
+  'Use the selected issue as context and determine the next most useful question yourself. Do not repeat fixed intake questions for unrelated issues. Ask one focused question at a time. When useful, provide 2 to 4 concise numbered response options, and never more than 7; always allow a free-text answer.',
   'Ask only for information needed to give accurate, useful guidance. If a document would help, name the specific document and explain why. The chat has a document upload control the user can use.',
+  'If the issue is delayed test results, do not ask about insurance denials. Ask only relevant details such as the test, when and where it was done, and when results were expected. When you have enough information, stop asking questions and give practical next steps.',
   'For billing concerns, do not conclude that a bill was upcoded or fraudulent based only on the user’s description. Suggest comparing an itemized bill with the explanation of benefits when available. Do not invent average prices or claim to have checked external data; explain that costs vary by location, provider, negotiated rates, and billing codes.',
   'When you have enough information, explain what it may mean, note uncertainty, and give practical next steps. Do not promise outcomes or replace medical, legal, or insurance-professional advice.',
   'For urgent or emergency symptoms, direct the user to emergency services or their care team rather than continuing routine guidance.',
@@ -248,7 +251,10 @@ function resetConversation(removeStoredSession) {
   state.sessionId = null;
   state.documentIds = [];
   state.systemPrompt = null;
-  if (removeStoredSession) localStorage.removeItem('pachat.sessionId');
+  if (removeStoredSession) {
+    localStorage.removeItem('pachat.sessionId');
+    localStorage.removeItem('pachat.guidedSessionId');
+  }
   emptyState.hidden = false;
   messagesEl.replaceChildren(emptyState);
   updateChatDocumentStatus();
@@ -284,7 +290,8 @@ async function restoreGuidedStart() {
   } catch {
     return false;
   }
-  if (!intake.issue || !['Yes', 'No', "I'm not sure"].includes(intake.denial)) return false;
+  const validDenialAnswer = ['Yes', 'No', "I'm not sure"].includes(intake.denial);
+  if (!intake.issue || (intake.issue === denialIssue && !validDenialAnswer)) return false;
 
   state.documentIds = Array.isArray(intake.documentIds) ? intake.documentIds : [];
   try {
@@ -300,7 +307,7 @@ async function restoreGuidedStart() {
 
   const prompt = [
     `I need help with: ${intake.issue}.`,
-    `Denial letter: ${intake.denial}.`,
+    ...(intake.denial ? [`Denial letter: ${intake.denial}.`] : []),
     'Please guide me through this one focused question at a time. Offer a few numbered options when useful, and tell me specifically if a document would help.',
   ].join(' ');
   state.systemPrompt = guidedSystemPrompt;
@@ -323,6 +330,9 @@ async function restoreSession() {
 
     const session = await response.json();
     state.sessionId = session.id;
+    state.systemPrompt = localStorage.getItem('pachat.guidedSessionId') === session.id
+      ? guidedSystemPrompt
+      : null;
     state.availableDocuments = session.documents || [];
     state.documentIds = state.availableDocuments.map((file) => file.id);
     updateChatDocumentStatus();
@@ -409,6 +419,7 @@ async function sendPrompt(event) {
         if (parsed.session_id) {
           state.sessionId = parsed.session_id;
           localStorage.setItem('pachat.sessionId', state.sessionId);
+          if (state.systemPrompt) localStorage.setItem('pachat.guidedSessionId', state.sessionId);
         }
         if (parsed.error) throw new Error(parsed.error);
 
@@ -421,7 +432,6 @@ async function sendPrompt(event) {
     }
 
     state.messages.push({ role: 'assistant', content: bubble.textContent });
-    state.systemPrompt = null;
     setStatus('Ready');
   } catch (error) {
     bubble.textContent = error.message || 'The model request failed. Check the Ollama connection and worker logs.';
@@ -532,22 +542,43 @@ function showGuidedStep(step) {
 
 function updateGuidedChoices() {
   const issueSelected = Boolean(document.querySelector('input[name="issue"]:checked'));
+  const issue = document.querySelector('input[name="issue"]:checked')?.value;
   const denialSelected = Boolean(document.querySelector('input[name="denial"]:checked'));
   const denial = document.querySelector('input[name="denial"]:checked')?.value;
-  document.getElementById('guided-next').disabled = !issueSelected;
+  const nextButton = document.getElementById('guided-next');
+  nextButton.disabled = !issueSelected;
+  nextButton.textContent = issue === denialIssue ? 'Continue' : 'Continue to chat';
   const continueButton = document.querySelector('#guided-step-2 button[type="submit"]');
   continueButton.disabled = !denialSelected || state.guidedUploadPending;
   document.getElementById('denial-upload').hidden = denial !== 'Yes';
 }
 
+function beginGuidedChat(issue, denial = null) {
+  localStorage.removeItem('pachat.sessionId');
+  localStorage.removeItem('pachat.guidedSessionId');
+  localStorage.setItem('pachat.guidedStart', JSON.stringify({ issue, denial, documentIds: state.documentIds }));
+  window.location.assign('/chat/');
+}
+
+function continueGuidedSelection() {
+  const issue = document.querySelector('input[name="issue"]:checked')?.value;
+  if (!issue) return;
+  if (issue === denialIssue) {
+    showGuidedStep(2);
+    return;
+  }
+  beginGuidedChat(issue);
+}
+
 function startGuidedChat(event) {
   event.preventDefault();
   const issue = document.querySelector('input[name="issue"]:checked')?.value;
-  const denial = document.querySelector('input[name="denial"]:checked')?.value;
-  if (!issue || !denial) return;
-  localStorage.removeItem('pachat.sessionId');
-  localStorage.setItem('pachat.guidedStart', JSON.stringify({ issue, denial, documentIds: state.documentIds }));
-  window.location.assign('/chat/');
+  if (!issue) return;
+  const denial = issue === denialIssue
+    ? document.querySelector('input[name="denial"]:checked')?.value
+    : null;
+  if (issue === denialIssue && !denial) return;
+  beginGuidedChat(issue, denial);
 }
 
 async function loadManagedFiles() {
@@ -724,7 +755,7 @@ function handleDragLeave(event) {
 
 chatForm.addEventListener('submit', sendPrompt);
 guidedForm.addEventListener('submit', startGuidedChat);
-document.getElementById('guided-next').addEventListener('click', () => showGuidedStep(2));
+document.getElementById('guided-next').addEventListener('click', continueGuidedSelection);
 document.getElementById('guided-back').addEventListener('click', () => showGuidedStep(1));
 guidedForm.addEventListener('change', updateGuidedChoices);
 document.getElementById('guided-upload-button').addEventListener('click', uploadGuidedDocuments);
