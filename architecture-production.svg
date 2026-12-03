@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Mendly production cloud architecture</title>
+  <desc id="description">An AWS reference design routes users through Route 53 and a WAF-protected load balancer to a private ECS Fargate web app. The app uses Cognito for OIDC identity, RDS PostgreSQL, private S3 and SQS for quarantined document scanning, and either private GPU EC2 running Ollama or Amazon Bedrock as an alternative model host.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52677a" />
+    </marker>
+    <marker id="arrow-start" markerWidth="10" markerHeight="10" refX="2" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M10,0 L0,5 L10,10 z" fill="#52677a" />
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #172b3a; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #52677a; }
+      .zone-title { font-size: 18px; font-weight: 700; }
+      .node-title { font-size: 15px; font-weight: 700; }
+      .node-copy { font-size: 12px; fill: #41576a; }
+      .small { font-size: 12px; fill: #52677a; }
+      .flow-label { font-size: 12px; font-weight: 600; fill: #41576a; }
+      .managed { fill: #f0f5fa; stroke: #66849d; stroke-width: 1.5; }
+      .edge { fill: #e8f0f7; stroke: #66849d; stroke-width: 1.5; }
+      .app { fill: #176b57; stroke: #104c3e; stroke-width: 1.5; }
+      .app-text { fill: #ffffff; }
+      .identity { fill: #f0e9f5; stroke: #795494; stroke-width: 1.5; }
+      .data { fill: #ffffff; stroke: #8ca2b4; stroke-width: 1.5; }
+      .inference { fill: #fff1df; stroke: #c17a31; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #52677a; stroke-width: 2; marker-end: url(#arrow); }
+      .flow-both { fill: none; stroke: #52677a; stroke-width: 2; marker-start: url(#arrow-start); marker-end: url(#arrow); }
+      .flow-dashed { fill: none; stroke: #795494; stroke-width: 2; stroke-dasharray: 7 6; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  
+  <rect width="1600" height="900" fill="#f6f8fb" />
+  <text class="title" x="44" y="54">Mendly | Production cloud target</text>
+  <text class="subtitle" x="44" y="82">AWS reference design: managed web and data services, private inference, and a migration path from the home-hosted demo.</text>
+
+  
+  <rect x="218" y="110" width="1338" height="656" rx="20" fill="#ffffff" stroke="#bfd0dc" stroke-width="2" />
+  <text class="zone-title" x="242" y="142">AWS Region</text>
+  <text class="small" x="352" y="142">Managed services and a multi-AZ VPC</text>
+
+  
+  <rect x="244" y="346" width="1286" height="394" rx="18" fill="#f7fafc" stroke="#8ca2b4" stroke-width="1.5" stroke-dasharray="8 5" />
+  <text class="zone-title" x="268" y="376">VPC | private application, data, and inference subnets</text>
+  <text class="small" x="268" y="396">The load balancer is internet-facing; backend services have no public addresses.</text>
+
+  
+  <rect class="edge" x="44" y="458" width="150" height="96" rx="14" />
+  <text class="node-title" x="119" y="497" text-anchor="middle">User browser</text>
+  <text class="node-copy" x="119" y="521" text-anchor="middle">HTTPS + SSE</text>
+
+  
+  <rect class="managed" x="268" y="176" width="152" height="82" rx="14" />
+  <text class="node-title" x="344" y="210" text-anchor="middle">Route 53</text>
+  <text class="node-copy" x="344" y="234" text-anchor="middle">DNS</text>
+
+  <rect class="identity" x="668" y="172" width="196" height="96" rx="14" />
+  <text class="node-title" x="766" y="206" text-anchor="middle">Amazon Cognito</text>
+  <text class="node-copy" x="766" y="229" text-anchor="middle">OIDC signup + sign-in</text>
+  <text class="node-copy" x="766" y="249" text-anchor="middle">Admin group claim</text>
+
+  <rect class="managed" x="954" y="168" width="198" height="104" rx="14" />
+  <text class="node-title" x="1053" y="203" text-anchor="middle">Private S3 bucket</text>
+  <text class="node-copy" x="1053" y="226" text-anchor="middle">Quarantine + clean files</text>
+  <text class="node-copy" x="1053" y="248" text-anchor="middle">KMS encryption + lifecycle</text>
+
+  <rect class="managed" x="1186" y="176" width="156" height="86" rx="14" />
+  <text class="node-title" x="1264" y="211" text-anchor="middle">Amazon SQS</text>
+  <text class="node-copy" x="1264" y="235" text-anchor="middle">Scan work queue</text>
+
+  <rect class="inference" x="1370" y="168" width="146" height="104" rx="14" />
+  <text class="node-title" x="1443" y="203" text-anchor="middle">Bedrock</text>
+  <text class="node-copy" x="1443" y="226" text-anchor="middle">Managed model</text>
+  <text class="node-copy" x="1443" y="248" text-anchor="middle">Alternative inference</text>
+
+  
+  <rect class="edge" x="268" y="456" width="184" height="104" rx="14" />
+  <text class="node-title" x="360" y="492" text-anchor="middle">Public ALB</text>
+  <text class="node-copy" x="360" y="516" text-anchor="middle">AWS WAF + ACM TLS</text>
+  <text class="node-copy" x="360" y="538" text-anchor="middle">Filters + routes HTTPS</text>
+
+  <rect class="app" x="518" y="452" width="206" height="118" rx="14" />
+  <text class="node-title app-text" x="621" y="488" text-anchor="middle">ECS Fargate</text>
+  <text class="node-copy app-text" x="621" y="512" text-anchor="middle">FastAPI / Python</text>
+  <text class="node-copy app-text" x="621" y="534" text-anchor="middle">Stateless, auto-scaled tasks</text>
+  <text class="node-copy app-text" x="621" y="554" text-anchor="middle">OIDC + app authorization</text>
+
+  <rect class="data" x="802" y="456" width="194" height="108" rx="14" />
+  <text class="node-title" x="899" y="492" text-anchor="middle">RDS PostgreSQL</text>
+  <text class="node-copy" x="899" y="516" text-anchor="middle">Multi-AZ + point-in-time</text>
+  <text class="node-copy" x="899" y="538" text-anchor="middle">recovery + private access</text>
+
+  <rect class="app" x="382" y="626" width="252" height="84" rx="14" />
+  <text class="node-title app-text" x="508" y="659" text-anchor="middle">ClamAV scan worker</text>
+  <text class="node-copy app-text" x="508" y="683" text-anchor="middle">Quarantine → scan → clean / reject</text>
+
+  <rect class="inference" x="1196" y="450" width="304" height="128" rx="14" />
+  <text class="node-title" x="1348" y="487" text-anchor="middle">Private GPU EC2</text>
+  <text class="node-copy" x="1348" y="511" text-anchor="middle">Ollama + selected local model</text>
+  <text class="node-copy" x="1348" y="533" text-anchor="middle">Private HTTP API · app only</text>
+  <text class="node-copy" x="1348" y="555" text-anchor="middle">Scale replicas when justified</text>
+
+  
+  <path class="flow" d="M194 506 H263" />
+  <path class="flow" d="M344 258 V451" />
+  <text class="flow-label" x="355" y="432">DNS</text>
+
+  <path class="flow-both" d="M452 508 H513" />
+  <text class="flow-label" x="485" y="494" text-anchor="middle">HTTPS / SSE</text>
+
+  <path class="flow" d="M724 510 H797" />
+
+  
+  <path class="flow" d="M766 268 V422 H674 V447" />
+  <text class="flow-label" x="720" y="414" text-anchor="middle">OIDC</text>
+
+  
+  <path class="flow-both" d="M621 452 V318 H1053 V277" />
+  <text class="flow-label" x="845" y="310" text-anchor="middle">Upload / read authorized documents</text>
+
+  
+  <path class="flow" d="M698 452 V428 H1348 V445" />
+  <text class="flow-label" x="1030" y="420" text-anchor="middle">Private inference request</text>
+
+  
+  <path class="flow-dashed" d="M648 452 V296 H1443 V277" />
+  <text class="flow-label" x="1250" y="288" text-anchor="middle">Bedrock alternative</text>
+
+  
+  <path class="flow" d="M1152 220 H1181" />
+  <path class="flow" d="M1264 262 V336 H1126 V668 H639" />
+  <text class="flow-label" x="980" y="658" text-anchor="middle">queued scan job</text>
+
+  
+  <path class="flow" d="M582 626 V328 H996 V236 H949" />
+  <text class="flow-label" x="955" y="348" text-anchor="middle">clean objects</text>
+
+  
+  <rect x="44" y="790" width="1512" height="74" rx="12" fill="#fff8e8" stroke="#e2c36f" stroke-width="1.5" />
+  <text class="node-title" x="68" y="819">Choose one inference path</text>
+  <text class="node-copy" x="68" y="842">Solid: private GPU EC2 running Ollama. Dashed: Bedrock alternative. Confirm data terms, service eligibility, model quality, and cost before using sensitive information.</text>
+</svg>

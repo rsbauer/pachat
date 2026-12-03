@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">Mendly self-hosted demo architecture</title>
+  <desc id="description">Internet traffic passes from a user through a cable modem and router to Caddy on a Raspberry Pi. Caddy checks authentication with Authentik and proxies authenticated requests to the Python web app on an x86 mini PC. The app uses PostgreSQL, ClamAV, local encrypted uploads, and Ollama with a local model.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#52677a" />
+    </marker>
+    <marker id="arrow-start" markerWidth="10" markerHeight="10" refX="2" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M10,0 L0,5 L10,10 z" fill="#52677a" />
+    </marker>
+    <style>
+      text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #172b3a; }
+      .title { font-size: 34px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #52677a; }
+      .zone-title { font-size: 18px; font-weight: 700; }
+      .node-title { font-size: 16px; font-weight: 700; }
+      .node-copy { font-size: 13px; fill: #41576a; }
+      .small { font-size: 12px; fill: #52677a; }
+      .flow-label { font-size: 12px; font-weight: 600; fill: #41576a; }
+      .edge { fill: #e8f0f7; stroke: #66849d; stroke-width: 1.5; }
+      .app { fill: #176b57; stroke: #104c3e; stroke-width: 1.5; }
+      .app-text { fill: #ffffff; }
+      .identity { fill: #f0e9f5; stroke: #795494; stroke-width: 1.5; }
+      .data { fill: #ffffff; stroke: #8ca2b4; stroke-width: 1.5; }
+      .flow { fill: none; stroke: #52677a; stroke-width: 2; marker-end: url(#arrow); }
+      .flow-both { fill: none; stroke: #52677a; stroke-width: 2; marker-start: url(#arrow-start); marker-end: url(#arrow); }
+      .flow-dashed { fill: none; stroke: #795494; stroke-width: 2; stroke-dasharray: 7 6; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  
+  <rect width="1600" height="900" fill="#f6f8fb" />
+  <text class="title" x="44" y="54">Mendly | Self-hosted demo</text>
+  <text class="subtitle" x="44" y="82">Public access is gated at the edge; the app, data, file handling, and AI inference remain on private hosts.</text>
+
+  
+  <rect x="222" y="112" width="1334" height="654" rx="20" fill="#ffffff" stroke="#bfd0dc" stroke-width="2" />
+  <text class="zone-title" x="246" y="144">Self-hosted network</text>
+
+  
+  <rect x="622" y="166" width="278" height="574" rx="16" fill="#f7fafc" stroke="#8ca2b4" stroke-width="1.5" />
+  <text class="zone-title" x="644" y="198">Raspberry Pi 4</text>
+  <text class="small" x="644" y="218">Public web edge</text>
+
+  
+  <rect x="948" y="166" width="586" height="574" rx="16" fill="#f7fafc" stroke="#8ca2b4" stroke-width="1.5" />
+  <text class="zone-title" x="970" y="198">Mini PC | x86</text>
+  <text class="small" x="970" y="218">Application and AI host</text>
+
+  
+  <rect class="edge" x="44" y="362" width="150" height="96" rx="14" />
+  <text class="node-title" x="119" y="400" text-anchor="middle">User browser</text>
+  <text class="node-copy" x="119" y="424" text-anchor="middle">Mendly UI</text>
+
+  <rect class="edge" x="246" y="362" width="146" height="96" rx="14" />
+  <text class="node-title" x="319" y="400" text-anchor="middle">Cable modem</text>
+  <text class="node-copy" x="319" y="424" text-anchor="middle">Internet connection</text>
+
+  <rect class="edge" x="438" y="362" width="146" height="96" rx="14" />
+  <text class="node-title" x="511" y="400" text-anchor="middle">Router</text>
+  <text class="node-copy" x="511" y="424" text-anchor="middle">Forwards web traffic</text>
+
+  
+  <rect class="edge" x="644" y="258" width="234" height="118" rx="14" />
+  <text class="node-title" x="761" y="294" text-anchor="middle">Caddy</text>
+  <text class="node-copy" x="761" y="318" text-anchor="middle">TLS + host routing</text>
+  <text class="node-copy" x="761" y="340" text-anchor="middle">Reverse proxy + auth check</text>
+
+  <rect class="identity" x="644" y="556" width="234" height="118" rx="14" />
+  <text class="node-title" x="761" y="592" text-anchor="middle">Authentik</text>
+  <text class="node-copy" x="761" y="616" text-anchor="middle">Identity provider</text>
+  <text class="node-copy" x="761" y="638" text-anchor="middle">Host location not specified</text>
+
+  
+  <rect class="app" x="972" y="258" width="240" height="122" rx="14" />
+  <text class="node-title app-text" x="1092" y="295" text-anchor="middle">Mendly web app</text>
+  <text class="node-copy app-text" x="1092" y="320" text-anchor="middle">FastAPI / Python</text>
+  <text class="node-copy app-text" x="1092" y="342" text-anchor="middle">UI, API, local user auth</text>
+
+  <rect class="app" x="972" y="556" width="240" height="118" rx="14" />
+  <text class="node-title app-text" x="1092" y="592" text-anchor="middle">Ollama</text>
+  <text class="node-copy app-text" x="1092" y="616" text-anchor="middle">Private HTTP API · /api/chat</text>
+  <text class="node-copy app-text" x="1092" y="638" text-anchor="middle">Local model inference</text>
+
+  
+  <rect class="data" x="1274" y="242" width="238" height="94" rx="14" />
+  <text class="node-title" x="1393" y="277" text-anchor="middle">PostgreSQL</text>
+  <text class="node-copy" x="1393" y="301" text-anchor="middle">Accounts, chats, messages</text>
+  <text class="node-copy" x="1393" y="319" text-anchor="middle">File metadata</text>
+
+  <rect class="data" x="1274" y="354" width="238" height="86" rx="14" />
+  <text class="node-title" x="1393" y="388" text-anchor="middle">ClamAV</text>
+  <text class="node-copy" x="1393" y="412" text-anchor="middle">Scans uploads before save</text>
+
+  <rect class="data" x="1274" y="458" width="238" height="96" rx="14" />
+  <text class="node-title" x="1393" y="493" text-anchor="middle">Local uploads</text>
+  <text class="node-copy" x="1393" y="517" text-anchor="middle">Per-user files</text>
+  <text class="node-copy" x="1393" y="536" text-anchor="middle">Encrypted at rest by default</text>
+
+  <rect class="data" x="1274" y="572" width="238" height="86" rx="14" />
+  <text class="node-title" x="1393" y="621" text-anchor="middle">Local AI model</text>
+
+  
+  <path class="flow" d="M194 410 H241" />
+  <path class="flow" d="M392 410 H433" />
+  <path class="flow" d="M584 410 H612 V317 H639" />
+
+  <path class="flow-both" d="M761 376 V551" />
+  <text class="flow-label" x="772" y="471">Auth check / sign-in</text>
+
+  <path class="flow" d="M878 317 H967" />
+  <text class="flow-label" x="923" y="304" text-anchor="middle">authenticated request</text>
+
+  <text class="flow-label" x="954" y="232" text-anchor="middle">SSE response back through Caddy</text>
+  <path d="M1065 258 V240 H842 V253" fill="none" stroke="#52677a" stroke-width="2" marker-end="url(#arrow)" />
+
+  <text class="flow-label" x="924" y="446" text-anchor="middle">admin group (planned)</text>
+  <path class="flow-dashed" d="M878 615 H924 V456 H954 V358 H967" />
+
+  <path class="flow" d="M1092 380 V551" />
+
+  <path class="flow-both" d="M1212 289 H1269" />
+  <path class="flow" d="M1212 323 H1238 V397 H1269" />
+  <path class="flow-both" d="M1212 356 H1254 V506 H1269" />
+  <path class="flow" d="M1212 615 H1269" />
+
+  
+  <rect x="44" y="792" width="1512" height="74" rx="12" fill="#fff8e8" stroke="#e2c36f" stroke-width="1.5" />
+  <text class="node-title" x="68" y="821">Authentication distinction</text>
+  <text class="node-copy" x="68" y="844">Authentik gates proxy access. Mendly also has its own user accounts; current app admin APIs use a database role. Authentik-group admin mapping is a deployment integration, not implemented in this repository.</text>
+</svg>
