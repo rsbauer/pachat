@@ -1091,6 +1091,22 @@ input:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
+.chat-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 40px;
+}
+
+.chat-new-button {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .eyebrow,
 .empty-kicker {
   margin: 0 0 8px;
@@ -1433,6 +1449,11 @@ button:disabled {
     padding: 24px 22px 18px;
   }
 
+  .chat-actions {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
   .home-panel {
     padding: 32px 22px 26px;
   }
@@ -1550,7 +1571,8 @@ button:disabled {
   }
 
   .chat-header,
-  .intake-form {
+  .intake-form,
+  .chat-actions {
     padding-right: 16px;
     padding-left: 16px;
   }
