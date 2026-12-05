@@ -2,4 +2,5 @@
 .github/agents/
 .env
 uploads_data/
+update.sh
 
