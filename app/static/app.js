@@ -56,7 +56,7 @@ const state = {
   availableDocuments: [],
   user: null,
   authMode: 'login',
-  systemPrompt: null,
+  guidedMode: false,
   guidedUploadPending: false,
   guidedIssue: null,
   guidedDenial: null,
@@ -66,18 +66,6 @@ const state = {
 };
 
 const denialIssue = 'My insurance denied a service or drug';
-
-const guidedSystemPrompt = [
-  'You are a patient-support assistant helping the user understand health-service and insurance issues.',
-  'Use the selected issue as context and determine the next most useful question yourself. Do not repeat fixed intake questions for unrelated issues. Ask one focused question at a time. When useful, provide 2 to 4 concise numbered response options, and never more than 7; always allow a free-text answer.',
-  'Ask only for information needed to give accurate, useful guidance. If a document would help, name the specific document and explain why. The chat has a document upload control the user can use.',
-  'If the issue is delayed test results, do not ask about insurance denials. Ask only relevant details such as the test, when and where it was done, and when results were expected. When you have enough information, stop asking questions and give practical next steps.',
-  'You cannot access the internet, patient portals, provider or insurer systems, phone, email, or external medical records. Never say or imply that you will look up results, contact an office, or retrieve information for the user.',
-  'When information must come from an external source, explain this limitation briefly, then give the user clear ordered steps to get it themselves. Name the portal section or office to contact when known, suggest what to ask or say, and invite the user to return with the response for help interpreting it.',
-  'For billing concerns, do not conclude that a bill was upcoded or fraudulent based only on the user’s description. Suggest comparing an itemized bill with the explanation of benefits when available. Do not invent average prices or claim to have checked external data; explain that costs vary by location, provider, negotiated rates, and billing codes.',
-  'When you have enough information, explain what it may mean, note uncertainty, and give practical next steps. Do not promise outcomes or replace medical, legal, or insurance-professional advice.',
-  'For urgent or emergency symptoms, direct the user to emergency services or their care team rather than continuing routine guidance.',
-].join(' ');
 
 async function apiFetch(url, options) {
   const response = await fetch(url, options);
@@ -267,7 +255,7 @@ function resetConversation(removeStoredSession) {
   state.messages = [];
   state.sessionId = null;
   state.documentIds = [];
-  state.systemPrompt = null;
+  state.guidedMode = false;
   state.guidedSessionId = null;
   state.guidedBusy = false;
   state.guidedComplete = false;
@@ -297,7 +285,7 @@ function createRequestBody(prompt) {
     document_ids: state.documentIds,
     stream: true,
     temperature: 0.7,
-    system_prompt: state.systemPrompt,
+    guided: state.guidedMode,
   };
 }
 
@@ -496,9 +484,7 @@ async function restoreSession() {
 
     const session = await response.json();
     state.sessionId = session.id;
-    state.systemPrompt = localStorage.getItem('pachat.guidedSessionId') === session.id
-      ? guidedSystemPrompt
-      : null;
+    state.guidedMode = localStorage.getItem('pachat.guidedSessionId') === session.id;
     state.availableDocuments = session.documents || [];
     state.documentIds = state.availableDocuments.map((file) => file.id);
     updateChatDocumentStatus();
@@ -585,7 +571,7 @@ async function sendPrompt(event) {
         if (parsed.session_id) {
           state.sessionId = parsed.session_id;
           localStorage.setItem('pachat.sessionId', state.sessionId);
-          if (state.systemPrompt) localStorage.setItem('pachat.guidedSessionId', state.sessionId);
+          if (state.guidedMode) localStorage.setItem('pachat.guidedSessionId', state.sessionId);
         }
         if (parsed.error) throw new Error(parsed.error);
 
@@ -724,7 +710,7 @@ function beginGuidedConversation(issue, denial = null) {
   localStorage.removeItem('pachat.guidedSessionId');
   state.guidedSessionId = null;
   state.guidedComplete = false;
-  state.systemPrompt = guidedSystemPrompt;
+  state.guidedMode = true;
   localStorage.setItem('pachat.guidedIssue', issue);
   if (denial) localStorage.setItem('pachat.guidedDenial', denial);
   else localStorage.removeItem('pachat.guidedDenial');

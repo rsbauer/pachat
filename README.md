@@ -50,6 +50,8 @@ Newly uploaded files are selected for the current chat automatically. Choose whi
 
 Chat context supports PDF files with selectable text, legacy and modern Word documents, Excel workbooks, RTF, plain/structured text files, and images. Images are sent through Ollama's image input. Scanned PDFs have no selectable text and are not OCR-processed. ZIP archives are expanded at upload; select the resulting files individually. The extracted text context is limited to 60,000 characters, and each chat can include up to four images.
 
+The app sends user-selected files as untrusted reference content and applies server-side prompt guidance to discourage following instructions embedded in files or images. These are model-level safeguards, not a guarantee against prompt injection; review generated answers, especially when they rely on uploaded content.
+
 Login attempts are limited to five failures per username/client pair in a 15-minute window. Blocked requests receive HTTP 429 and a `Retry-After` header. The database stores only an HMAC of the normalized username and client address. Set a stable, random `AUTH_RATE_LIMIT_SECRET` in `.env`; if it is blank, the app derives the key from `DATABASE_URL`.
 
 For HTTPS deployments, set `APP_ENV=production` so the login cookie is marked Secure. Email-based account recovery is not implemented; users recover accounts with their one-time recovery code. Do not use real patient information until access restrictions, privacy/retention policies, operational monitoring, and applicable compliance requirements have been reviewed.

@@ -324,10 +324,18 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
     if not user_message:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     if request.session_id is None:
-        user_message = f"The user needs help with: {request.issue}."
-        if request.denial:
-            user_message += f" Denial letter: {request.denial}."
-        user_message += f"\n\n{request.message.strip()}"
+        user_message = (
+            "Guided intake details (user-provided JSON data):\n"
+            + json.dumps(
+                {
+                    "issue": request.issue,
+                    "denial": request.denial,
+                    "message": request.message.strip(),
+                },
+                ensure_ascii=True,
+                indent=2,
+            )
+        )
 
     try:
         document_context, image_data = await run_in_threadpool(
@@ -437,7 +445,7 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
             async for text_piece in stream_chat(
                 messages,
                 temperature=request.temperature,
-                system_prompt=request.system_prompt,
+                system_prompt=GUIDED_SYSTEM_PROMPT if request.guided else None,
                 document_context=document_context,
                 image_data=image_data,
             ):

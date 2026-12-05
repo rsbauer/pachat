@@ -17,7 +17,7 @@ class ChatRequest(BaseModel):
     document_ids: list[UUID] = Field(default_factory=list)
     stream: bool = True
     temperature: float = 0.7
-    system_prompt: str | None = None
+    guided: bool = False
 
 
 class ChatResponse(BaseModel):
