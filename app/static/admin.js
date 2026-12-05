@@ -7,6 +7,9 @@ const signOutButton = document.getElementById('admin-signout');
 
 let users = [];
 let selectedUserId = null;
+const openChatIds = new Set();
+const chatDetails = new Map();
+const chatLoadTokens = new Map();
 
 function setStatus(message, isError = false) {
   pageStatus.textContent = message;
@@ -124,17 +127,23 @@ function renderUserDetail(detail) {
     const row = makeElement('div', 'chat-row');
     const openButton = makeElement('button', 'chat-open');
     openButton.type = 'button';
+    openButton.setAttribute('aria-expanded', 'false');
     openButton.append(
       makeElement('span', 'chat-title', session.title),
       makeElement('span', 'chat-meta', `${session.message_count} messages · updated ${formatDate(session.updated_at)}`),
     );
-    openButton.addEventListener('click', () => loadChat(session));
+    openButton.addEventListener('click', () => toggleChat(session, row, openButton));
     const deleteButton = makeElement('button', 'icon-action danger-text', 'Delete');
     deleteButton.type = 'button';
     deleteButton.setAttribute('aria-label', `Delete chat: ${session.title}`);
     deleteButton.addEventListener('click', () => removeChat(session, user.id));
     row.append(openButton, deleteButton);
     chatList.append(row);
+    if (openChatIds.has(session.id)) {
+      openButton.setAttribute('aria-expanded', 'true');
+      openButton.classList.add('is-expanded');
+      showChatHistory(session, row, openButton);
+    }
   }
   chatsSection.append(chatList);
 
@@ -172,8 +181,9 @@ function showEmptyDetail(title, message) {
   userDetail.replaceChildren(empty);
 }
 
-function renderChat(session) {
+function renderChat(session, row, openButton) {
   const section = makeElement('section', 'detail-section transcript-section');
+  section.id = `chat-history-${session.id}`;
   const heading = makeElement('div', 'transcript-heading');
   const title = makeElement('div');
   title.append(
@@ -182,7 +192,7 @@ function renderChat(session) {
   );
   const closeButton = makeElement('button', 'quiet-button', 'Close history');
   closeButton.type = 'button';
-  closeButton.addEventListener('click', () => loadUser(selectedUserId));
+  closeButton.addEventListener('click', () => collapseChat(session.id, row, openButton));
   heading.append(title, closeButton);
 
   const messages = makeElement('div', 'transcript');
@@ -196,7 +206,70 @@ function renderChat(session) {
     messages.append(item);
   }
   section.append(heading, messages);
-  userDetail.append(section);
+  return section;
+}
+
+function showChatHistory(session, row, openButton) {
+  openButton.setAttribute('aria-controls', `chat-history-${session.id}`);
+  const detail = chatDetails.get(session.id);
+  if (detail) {
+    row.append(renderChat(detail, row, openButton));
+    return;
+  }
+
+  const loading = makeElement('p', 'chat-history-loading', 'Loading chat history...');
+  loading.id = `chat-history-${session.id}`;
+  row.append(loading);
+  const token = {};
+  chatLoadTokens.set(session.id, token);
+  loadChat(session, row, openButton, token);
+}
+
+function toggleChat(session, row, openButton) {
+  if (openChatIds.has(session.id)) {
+    collapseChat(session.id, row, openButton);
+    return;
+  }
+
+  openChatIds.add(session.id);
+  openButton.setAttribute('aria-expanded', 'true');
+  openButton.setAttribute('aria-controls', `chat-history-${session.id}`);
+  openButton.classList.add('is-expanded');
+  showChatHistory(session, row, openButton);
+}
+
+function collapseChat(sessionId, row, openButton) {
+  openChatIds.delete(sessionId);
+  chatLoadTokens.delete(sessionId);
+  openButton.setAttribute('aria-expanded', 'false');
+  openButton.removeAttribute('aria-controls');
+  openButton.classList.remove('is-expanded');
+  row.querySelector('.transcript-section, .chat-history-loading')?.remove();
+}
+
+async function loadChat(session, row, openButton, token) {
+  try {
+    const detail = await request(`/api/admin/sessions/${encodeURIComponent(session.id)}`);
+    if (
+      !openChatIds.has(session.id)
+      || chatLoadTokens.get(session.id) !== token
+      || !row.isConnected
+    ) return;
+    chatDetails.set(session.id, detail);
+    chatLoadTokens.delete(session.id);
+    row.querySelector('.chat-history-loading')?.remove();
+    row.append(renderChat(detail, row, openButton));
+  } catch (error) {
+    if (
+      !openChatIds.has(session.id)
+      || chatLoadTokens.get(session.id) !== token
+      || !row.isConnected
+    ) return;
+    chatLoadTokens.delete(session.id);
+    const loading = row.querySelector('.chat-history-loading');
+    if (loading) loading.textContent = `Could not load chat history: ${error.message}`;
+    setStatus(error.message, true);
+  }
 }
 
 async function loadUsers(selectId = selectedUserId) {
@@ -207,21 +280,18 @@ async function loadUsers(selectId = selectedUserId) {
 }
 
 async function loadUser(userId) {
+  if (selectedUserId !== userId) {
+    openChatIds.clear();
+    chatDetails.clear();
+    chatLoadTokens.clear();
+  }
   selectedUserId = userId;
   renderUsers();
   try {
     const detail = await request(`/api/admin/users/${encodeURIComponent(userId)}`);
+    if (selectedUserId !== userId) return;
     renderUserDetail(detail);
     setStatus('Admin access active');
-  } catch (error) {
-    setStatus(error.message, true);
-  }
-}
-
-async function loadChat(session) {
-  try {
-    const detail = await request(`/api/admin/sessions/${encodeURIComponent(session.id)}`);
-    renderChat(detail);
   } catch (error) {
     setStatus(error.message, true);
   }
@@ -232,6 +302,9 @@ async function removeUser(user) {
   try {
     await request(`/api/admin/users/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
     selectedUserId = null;
+    openChatIds.clear();
+    chatDetails.clear();
+    chatLoadTokens.clear();
     await loadUsers(null);
     showEmptyDetail('User deleted', 'The account, chat history, file records, and upload directory were removed.');
     setStatus(`Deleted ${user.username}`);
@@ -244,6 +317,9 @@ async function removeChat(session, userId) {
   if (!window.confirm(`Permanently delete the chat "${session.title}" and its messages?`)) return;
   try {
     await request(`/api/admin/sessions/${encodeURIComponent(session.id)}`, { method: 'DELETE' });
+    openChatIds.delete(session.id);
+    chatDetails.delete(session.id);
+    chatLoadTokens.delete(session.id);
     await loadUsers(userId);
     setStatus('Chat deleted');
   } catch (error) {
