@@ -243,6 +243,32 @@ class RouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    @patch("routes.list_user_sessions", return_value=[{"id": "owned-session", "title": "My chat"}])
+    def test_user_chat_history_lists_sessions_for_authenticated_user(self, list_sessions):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.get("/api/sessions")
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"sessions": [{"id": "owned-session", "title": "My chat"}]})
+        list_sessions.assert_called_once_with(user["id"])
+
+    @patch("routes.get_session", return_value=None)
+    def test_user_cannot_open_another_users_chat(self, get_session_mock):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        session_id = uuid4()
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.get(f"/api/sessions/{session_id}")
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 404)
+        get_session_mock.assert_called_once_with(user["id"], session_id)
+
     def test_guided_turn_returns_options_and_saves_readable_chat_history(self):
         user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
         session_id = uuid4()
@@ -384,6 +410,7 @@ class RouteTests(unittest.TestCase):
 
     def test_chat_and_file_endpoints_require_login(self):
         chat_response = self.client.post("/api/chat", json={"message": "test"})
+        history_response = self.client.get("/api/sessions")
         files_response = self.client.get("/api/files")
         upload_response = self.client.post(
             "/api/uploads",
@@ -391,6 +418,7 @@ class RouteTests(unittest.TestCase):
         )
 
         self.assertEqual(chat_response.status_code, 401)
+        self.assertEqual(history_response.status_code, 401)
         self.assertEqual(files_response.status_code, 401)
         self.assertEqual(upload_response.status_code, 401)
 

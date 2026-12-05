@@ -502,6 +502,44 @@ input:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+.chat-history-list {
+  display: grid;
+  gap: 8px;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-history-item {
+  width: 100%;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-history-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.chat-history-title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.chat-history-meta {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
 .file-details {
   min-width: 0;
   display: grid;

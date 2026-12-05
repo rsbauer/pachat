@@ -48,7 +48,14 @@ from models import (
     RegisterRequest,
 )
 from ollama_client import complete_guided, stream_chat
-from storage import DocumentNotFoundError, SessionNotFoundError, get_session, prepare_chat, save_assistant_message
+from storage import (
+    DocumentNotFoundError,
+    SessionNotFoundError,
+    get_session,
+    list_user_sessions,
+    prepare_chat,
+    save_assistant_message,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -316,6 +323,12 @@ async def api_get_session(session_id: UUID, user: dict = Depends(get_current_use
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return session
+
+
+@router.get("/api/sessions")
+async def api_list_user_sessions(user: dict = Depends(get_current_user)):
+    sessions = await run_in_threadpool(list_user_sessions, user["id"])
+    return {"sessions": sessions}
 
 
 @router.post("/api/guided-turn")

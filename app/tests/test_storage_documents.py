@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
-from storage import DocumentNotFoundError, get_session, prepare_chat
+from storage import DocumentNotFoundError, get_session, list_user_sessions, prepare_chat
 
 
 class FakeCursor:
@@ -43,6 +43,24 @@ class FakeConnection:
 
 
 class SessionDocumentTests(unittest.TestCase):
+    def test_user_session_listing_is_scoped_and_contains_metadata_only(self):
+        user_id = uuid4()
+        session_id = uuid4()
+        timestamp = datetime.now(timezone.utc)
+        cursor = FakeCursor(
+            fetchall_values=[[(session_id, "Benefits question", timestamp, timestamp, "active", 4)]]
+        )
+
+        with patch("storage.get_db_connection", return_value=FakeConnection(cursor)):
+            sessions = list_user_sessions(user_id)
+
+        query, params = cursor.statements[0]
+        self.assertIn("WHERE user_id = %s AND status = 'active'", query)
+        self.assertNotIn("content", query.lower())
+        self.assertEqual(params, (user_id,))
+        self.assertEqual(sessions[0]["id"], str(session_id))
+        self.assertEqual(sessions[0]["message_count"], 4)
+
     def test_prepare_chat_links_only_documents_owned_by_user(self):
         user_id = uuid4()
         document_id = uuid4()

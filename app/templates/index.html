@@ -77,6 +77,7 @@
           <a href="/chat/" data-page-link="chat">Chat</a>
         </nav>
         <nav class="account-actions" aria-label="Account">
+          <button id="history-open" class="sidebar-action" type="button">Chat history</button>
           <button id="files-open" class="sidebar-action" type="button">My files</button>
           <button id="profile-open" class="sidebar-action" type="button">Profile and password</button>
         </nav>
@@ -275,6 +276,19 @@
       <p class="files-note">Files are only available to your signed-in account.</p>
       <p id="files-status" class="dialog-status" role="status"></p>
       <ul id="managed-files" class="managed-files"></ul>
+    </dialog>
+
+    <dialog id="chat-history-dialog" class="account-dialog" aria-labelledby="chat-history-title">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Conversations</p>
+          <h2 id="chat-history-title">Chat history</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog="chat-history-dialog" aria-label="Close chat history">×</button>
+      </div>
+      <p class="files-note">Select a conversation to view it and continue chatting.</p>
+      <p id="chat-history-status" class="dialog-status" role="status"></p>
+      <ul id="chat-history-list" class="chat-history-list"></ul>
     </dialog>
 
     <dialog id="recovery-code-dialog" class="account-dialog recovery-code-dialog" aria-labelledby="recovery-code-title">

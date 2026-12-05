@@ -16,6 +16,7 @@ const promptInput = document.getElementById('prompt');
 const statusIndicator = document.getElementById('status-indicator');
 const sendButton = document.getElementById('send-button');
 const newChatButton = document.getElementById('new-chat');
+const historyOpenButton = document.getElementById('history-open');
 const uploadForm = document.getElementById('upload-form');
 const documentFiles = document.getElementById('document-files');
 const uploadStatus = document.getElementById('upload-status');
@@ -45,6 +46,7 @@ const passwordRequirement = document.getElementById('password-requirement');
 const accountDisplayName = document.getElementById('account-display-name');
 const profileDialog = document.getElementById('profile-dialog');
 const filesDialog = document.getElementById('files-dialog');
+const chatHistoryDialog = document.getElementById('chat-history-dialog');
 const recoveryCodeDialog = document.getElementById('recovery-code-dialog');
 const recoveryCodeValue = document.getElementById('recovery-code-value');
 const managedFiles = document.getElementById('managed-files');
@@ -470,8 +472,7 @@ async function requestGuidedTurn(message, initial = false) {
   }
 }
 
-async function restoreSession() {
-  const sessionId = localStorage.getItem('pachat.sessionId');
+async function restoreSession(sessionId = localStorage.getItem('pachat.sessionId')) {
   if (!sessionId) return;
 
   try {
@@ -502,6 +503,50 @@ function startNewChat() {
   promptInput.focus();
 }
 
+async function loadChatHistory() {
+  const status = document.getElementById('chat-history-status');
+  const historyList = document.getElementById('chat-history-list');
+  status.textContent = 'Loading conversations…';
+  historyList.replaceChildren();
+
+  try {
+    const response = await apiFetch('/api/sessions');
+    const result = await responseJson(response);
+    status.textContent = result.sessions.length ? '' : 'No conversations yet.';
+
+    for (const session of result.sessions) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chat-history-item';
+      const title = document.createElement('span');
+      title.className = 'chat-history-title';
+      title.textContent = session.title;
+      const metadata = document.createElement('span');
+      metadata.className = 'chat-history-meta';
+      metadata.textContent = `${session.message_count} messages · updated ${new Date(session.updated_at).toLocaleString()}`;
+      button.append(title, metadata);
+      button.addEventListener('click', () => openSavedSession(session.id));
+      item.append(button);
+      historyList.append(item);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+async function openSavedSession(sessionId) {
+  localStorage.setItem('pachat.sessionId', sessionId);
+  chatHistoryDialog.close();
+  if (window.location.pathname.startsWith('/chat')) {
+    resetConversation(false);
+    await restoreSession(sessionId);
+    promptInput.focus();
+    return;
+  }
+  window.location.assign('/chat/');
+}
+
 async function sendPrompt(event) {
   event.preventDefault();
 
@@ -515,6 +560,7 @@ async function sendPrompt(event) {
   setStatus('Generating…');
   sendButton.disabled = true;
   newChatButton.disabled = true;
+  historyOpenButton.disabled = true;
 
   const assistantBubble = document.createElement('div');
   assistantBubble.className = 'message assistant';
@@ -592,6 +638,7 @@ async function sendPrompt(event) {
   } finally {
     sendButton.disabled = false;
     newChatButton.disabled = false;
+    historyOpenButton.disabled = false;
   }
 }
 
@@ -1035,6 +1082,10 @@ dropArea.addEventListener('drop', (event) => {
   uploadDocuments(event.dataTransfer.files);
 });
 newChatButton.addEventListener('click', startNewChat);
+historyOpenButton.addEventListener('click', () => {
+  chatHistoryDialog.showModal();
+  loadChatHistory();
+});
 document.getElementById('profile-open').addEventListener('click', () => {
   document.getElementById('profile-username').value = state.user.username;
   document.getElementById('profile-display-name').value = state.user.display_name;

@@ -158,3 +158,31 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
         "messages": messages,
         "documents": documents,
     }
+
+
+def list_user_sessions(user_id: UUID) -> list[dict]:
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT id, title, created_at, updated_at, status,
+                    (SELECT COUNT(*) FROM chat_messages WHERE session_id = chat_sessions.id)
+                FROM chat_sessions
+                WHERE user_id = %s AND status = 'active'
+                ORDER BY updated_at DESC
+                """,
+                (user_id,),
+            )
+            sessions = cursor.fetchall()
+
+    return [
+        {
+            "id": str(row[0]),
+            "title": row[1] or "New conversation",
+            "created_at": row[2],
+            "updated_at": row[3],
+            "status": row[4],
+            "message_count": row[5],
+        }
+        for row in sessions
+    ]
