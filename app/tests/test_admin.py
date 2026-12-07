@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from auth import get_current_user
-from admin import delete_user, list_users
+from admin import delete_user, get_chat_session, get_user_detail, list_users
 from routes import router
 
 test_app = FastAPI()
@@ -67,7 +67,7 @@ class AdminTests(unittest.TestCase):
     def test_user_listing_returns_counts_and_storage_without_file_content(self):
         user_id = uuid4()
         cursor = FakeCursor(
-            fetchall_values=[[(user_id, "person", "Person", "user", None, 2, 1, 1200)]]
+            fetchall_values=[[(user_id, "person", "Person", "user", None, 2, 1, 1200, 3, 1)]]
         )
 
         with patch("admin.get_db_connection", return_value=FakeConnection(cursor)):
@@ -76,9 +76,47 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(users[0]["chat_count"], 2)
         self.assertEqual(users[0]["file_count"], 1)
         self.assertEqual(users[0]["storage_bytes"], 1200)
+        self.assertEqual(users[0]["thumbs_up_count"], 3)
+        self.assertEqual(users[0]["thumbs_down_count"], 1)
         query = cursor.statements[0][0]
         self.assertNotIn("content", query.lower())
         self.assertNotIn("stored_name", query.lower())
+
+    def test_user_detail_includes_user_and_chat_feedback_totals(self):
+        user_id = uuid4()
+        session_id = uuid4()
+        cursor = FakeCursor(
+            fetchone_values=[(user_id, "person", "Person", "user", None)],
+            fetchall_values=[
+                [(session_id, "Benefits", "model", None, None, "active", 4, 2, 1)],
+                [],
+            ],
+        )
+
+        with patch("admin.get_db_connection", return_value=FakeConnection(cursor)):
+            detail = get_user_detail(user_id)
+
+        self.assertEqual(detail["sessions"][0]["thumbs_up_count"], 2)
+        self.assertEqual(detail["sessions"][0]["thumbs_down_count"], 1)
+
+    def test_chat_transcript_includes_each_response_rating(self):
+        session_id = uuid4()
+        cursor = FakeCursor(
+            fetchone_values=[("Benefits", "model", None, None, "active")],
+            fetchall_values=[[
+                ("assistant", "Helpful answer", None, "up"),
+                ("assistant", "Unhelpful answer", None, "down"),
+                ("assistant", "Unrated answer", None, None),
+            ]],
+        )
+
+        with patch("admin.get_db_connection", return_value=FakeConnection(cursor)):
+            detail = get_chat_session(session_id)
+
+        self.assertEqual(
+            [message["feedback"] for message in detail["messages"]],
+            ["up", "down", None],
+        )
 
     def test_user_deletion_removes_document_rows_account_and_files(self):
         user_id = uuid4()

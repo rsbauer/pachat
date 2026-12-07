@@ -59,11 +59,15 @@ function updateMetrics() {
     chats: result.chats + user.chat_count,
     files: result.files + user.file_count,
     storage: result.storage + user.storage_bytes,
-  }), { chats: 0, files: 0, storage: 0 });
+    thumbsUp: result.thumbsUp + user.thumbs_up_count,
+    thumbsDown: result.thumbsDown + user.thumbs_down_count,
+  }), { chats: 0, files: 0, storage: 0, thumbsUp: 0, thumbsDown: 0 });
   document.getElementById('metric-users').textContent = users.length.toLocaleString();
   document.getElementById('metric-chats').textContent = totals.chats.toLocaleString();
   document.getElementById('metric-files').textContent = totals.files.toLocaleString();
   document.getElementById('metric-storage').textContent = formatBytes(totals.storage);
+  document.getElementById('metric-thumbs-up').textContent = totals.thumbsUp.toLocaleString();
+  document.getElementById('metric-thumbs-down').textContent = totals.thumbsDown.toLocaleString();
   document.getElementById('user-count').textContent = users.length.toLocaleString();
 }
 
@@ -80,9 +84,16 @@ function renderUsers() {
     const button = makeElement('button', `user-row${user.id === selectedUserId ? ' is-selected' : ''}`);
     button.type = 'button';
     button.setAttribute('aria-pressed', String(user.id === selectedUserId));
+    const heading = makeElement('span', 'user-row-heading');
     const name = makeElement('span', 'user-row-name', user.display_name);
+    const feedback = makeElement(
+      'span',
+      'user-row-feedback',
+      `👍 ${user.thumbs_up_count.toLocaleString()} · 👎 ${user.thumbs_down_count.toLocaleString()}`,
+    );
+    heading.append(name, feedback);
     const username = makeElement('span', 'user-row-meta', `@${user.username} | ${user.chat_count} chats | ${formatBytes(user.storage_bytes)}`);
-    button.append(name, username);
+    button.append(heading, username);
     button.addEventListener('click', () => loadUser(user.id));
     userList.append(button);
   }
@@ -131,6 +142,7 @@ function renderUserDetail(detail) {
     openButton.append(
       makeElement('span', 'chat-title', session.title),
       makeElement('span', 'chat-meta', `${session.message_count} messages · updated ${formatDate(session.updated_at)}`),
+      makeElement('span', 'chat-meta', `👍 ${session.thumbs_up_count} · 👎 ${session.thumbs_down_count}`),
     );
     openButton.addEventListener('click', () => toggleChat(session, row, openButton));
     const deleteButton = makeElement('button', 'icon-action danger-text', 'Delete');
@@ -201,6 +213,9 @@ function renderChat(session, row, openButton) {
     item.append(
       makeElement('span', 'message-role', message.role),
       makeElement('p', 'message-content', message.content),
+      ...(message.feedback
+        ? [makeElement('span', 'message-feedback-rating', message.feedback === 'up' ? '👍 Thumbs up' : '👎 Thumbs down')]
+        : []),
       makeElement('time', 'message-time', formatDate(message.created_at)),
     );
     messages.append(item);

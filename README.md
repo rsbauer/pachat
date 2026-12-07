@@ -68,6 +68,8 @@ UPDATE app_users SET role = 'admin' WHERE username = 'your-username';
 
 The admin page can review user profiles, chat history, and file metadata, and delete users, chats, or files. Deleting a user also deletes their chat history, file records, and upload directory. Admins cannot preview or download uploaded files; the admin APIs only return file metadata and never decrypt file contents. File size totals use the original uploaded sizes recorded by the app, not encrypted on-disk overhead.
 
+The admin overview includes total thumbs-up and thumbs-down ratings, per-user rating counts, and each rating beside its assistant response in chat history.
+
 The app host is internal and is not directly reachable from the public internet; public traffic is routed through Caddy. Keep direct access to port `9105` limited to trusted internal networks, and keep PostgreSQL port `5432` unavailable to untrusted clients. Authentication is an additional control, not a substitute for these network restrictions. Do not treat an unlinked or obscure URL as an access control.
 
 ## Managing the Stack

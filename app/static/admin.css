@@ -50,7 +50,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .page-status { min-height: 1.4em; margin: 0 0 2px; color: var(--admin-muted); font-size: 0.83rem; text-align: right; }
 .page-status.is-error { color: var(--admin-warning); }
 
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--admin-line); background: var(--admin-surface); }
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--admin-line); background: var(--admin-surface); }
 .metric { min-height: 86px; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 20px; border-right: 1px solid var(--admin-line); }
 .metric:last-child { border-right: 0; }
 .metric span { color: var(--admin-muted); font-size: 0.78rem; }
@@ -69,8 +69,10 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .user-row { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 11px 10px; border: 0; border-left: 3px solid transparent; background: transparent; color: var(--admin-ink); text-align: left; cursor: pointer; }
 .user-row:hover { background: #f5f8f6; }
 .user-row.is-selected { border-left-color: var(--admin-accent); background: var(--admin-accent-soft); }
-.user-row-name { overflow: hidden; font-size: 0.92rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.user-row-heading { min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.user-row-name { min-width: 0; flex: 1; overflow: hidden; font-size: 0.92rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .user-row-meta { overflow: hidden; color: var(--admin-muted); font-size: 0.74rem; text-overflow: ellipsis; white-space: nowrap; }
+.user-row-feedback { flex: 0 0 auto; color: var(--admin-muted); font-size: 0.74rem; white-space: nowrap; }
 .list-empty { margin: 12px 0; color: var(--admin-muted); font-size: 0.85rem; }
 
 .detail-panel { min-height: 500px; padding: 24px; }
@@ -114,6 +116,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .message-role { color: var(--admin-muted); font-size: 0.69rem; font-weight: 700; text-transform: uppercase; }
 .message-content { margin: 7px 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-time { color: var(--admin-muted); font-size: 0.68rem; }
+.message-feedback-rating { color: var(--admin-accent); font-size: 0.74rem; font-weight: 700; }
 
 @media (max-width: 800px) {
   .admin-page { padding: 0 18px 30px; }
@@ -133,8 +136,8 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .admin-intro h1 { font-size: 1.7rem; }
   .page-status { text-align: left; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric:nth-child(2) { border-right: 0; }
-  .metric:nth-child(-n + 2) { border-bottom: 1px solid var(--admin-line); }
+  .metric:nth-child(2n) { border-right: 0; }
+  .metric:nth-child(-n + 4) { border-bottom: 1px solid var(--admin-line); }
   .metric { min-height: 73px; padding: 11px 13px; }
   .metric strong { font-size: 1.2rem; }
   .profile-heading { flex-direction: column; }

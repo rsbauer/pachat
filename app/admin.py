@@ -15,7 +15,13 @@ def list_users() -> list[dict]:
                 SELECT users.id, users.username, users.display_name, users.role, users.created_at,
                     (SELECT COUNT(*) FROM chat_sessions WHERE user_id = users.id),
                     (SELECT COUNT(*) FROM uploaded_documents WHERE user_id = users.id),
-                    (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_documents WHERE user_id = users.id)
+                    (SELECT COALESCE(SUM(size_bytes), 0) FROM uploaded_documents WHERE user_id = users.id),
+                    (SELECT COUNT(*) FROM chat_messages AS messages
+                     JOIN chat_sessions AS sessions ON sessions.id = messages.session_id
+                     WHERE sessions.user_id = users.id AND messages.feedback = 'up'),
+                    (SELECT COUNT(*) FROM chat_messages AS messages
+                     JOIN chat_sessions AS sessions ON sessions.id = messages.session_id
+                     WHERE sessions.user_id = users.id AND messages.feedback = 'down')
                 FROM app_users AS users
                 WHERE users.password_hash IS NOT NULL AND users.is_placeholder = FALSE
                 ORDER BY users.created_at DESC
@@ -32,6 +38,8 @@ def list_users() -> list[dict]:
             "chat_count": row[5],
             "file_count": row[6],
             "storage_bytes": row[7],
+            "thumbs_up_count": row[8],
+            "thumbs_down_count": row[9],
         }
         for row in rows
     ]
@@ -55,7 +63,11 @@ def get_user_detail(user_id: UUID) -> dict | None:
             cursor.execute(
                 """
                 SELECT id, title, model_name, created_at, updated_at, status,
-                    (SELECT COUNT(*) FROM chat_messages WHERE session_id = chat_sessions.id)
+                    (SELECT COUNT(*) FROM chat_messages WHERE session_id = chat_sessions.id),
+                    (SELECT COUNT(*) FROM chat_messages
+                     WHERE session_id = chat_sessions.id AND feedback = 'up'),
+                    (SELECT COUNT(*) FROM chat_messages
+                     WHERE session_id = chat_sessions.id AND feedback = 'down')
                 FROM chat_sessions
                 WHERE user_id = %s
                 ORDER BY updated_at DESC
@@ -71,6 +83,8 @@ def get_user_detail(user_id: UUID) -> dict | None:
                     "updated_at": row[4],
                     "status": row[5],
                     "message_count": row[6],
+                    "thumbs_up_count": row[7],
+                    "thumbs_down_count": row[8],
                 }
                 for row in cursor.fetchall()
             ]
@@ -125,7 +139,7 @@ def get_chat_session(session_id: UUID) -> dict | None:
                 return None
             cursor.execute(
                 """
-                SELECT role, content, created_at
+                SELECT role, content, created_at, feedback
                 FROM chat_messages
                 WHERE session_id = %s
                 ORDER BY id
@@ -133,7 +147,7 @@ def get_chat_session(session_id: UUID) -> dict | None:
                 (session_id,),
             )
             messages = [
-                {"role": row[0], "content": row[1], "created_at": row[2]}
+                {"role": row[0], "content": row[1], "created_at": row[2], "feedback": row[3]}
                 for row in cursor.fetchall()
             ]
     return {
