@@ -43,10 +43,13 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .admin-brand small { display: block; margin-top: 2px; color: var(--admin-muted); font: 600 0.7rem 'Avenir Next', 'Segoe UI', sans-serif; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--admin-accent); color: white; font-family: Georgia, serif; }
 .admin-account { display: flex; align-items: center; gap: 12px; color: var(--admin-muted); font-size: 0.88rem; }
+.admin-section-link { color: var(--admin-accent); font-weight: 600; text-decoration: none; }
+.admin-section-link:hover { text-decoration: underline; }
 
 .admin-intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 29px 0 20px; }
 .eyebrow { margin: 0 0 6px; color: var(--admin-accent); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
 .admin-intro h1 { margin: 0; font: 500 2rem/1.1 Georgia, serif; }
+.admin-description { max-width: 700px; margin: 10px 0 0; color: var(--admin-muted); font-size: 0.86rem; line-height: 1.5; }
 .page-status { min-height: 1.4em; margin: 0 0 2px; color: var(--admin-muted); font-size: 0.83rem; text-align: right; }
 .page-status.is-error { color: var(--admin-warning); }
 
@@ -118,6 +121,20 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .message-time { color: var(--admin-muted); font-size: 0.68rem; }
 .message-feedback-rating { margin-right: 0.5rem; color: var(--admin-accent); font-size: 0.74rem; font-weight: 700; }
 
+.research-tabs { display: flex; gap: 8px; margin: 8px 0 18px; border-bottom: 1px solid var(--admin-line); }
+.research-tab { min-height: 42px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--admin-muted); font-weight: 600; cursor: pointer; }
+.research-tab:hover, .research-tab.is-active { color: var(--admin-accent); }
+.research-tab.is-active { border-bottom-color: var(--admin-accent); }
+.research-workspace { margin-top: 0; }
+.research-detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 24px 0 0; border-top: 1px solid var(--admin-line); }
+.research-detail-field { min-width: 0; padding: 12px 0; border-bottom: 1px solid #edf1ef; }
+.research-detail-field dt { margin-bottom: 5px; color: var(--admin-muted); font-size: 0.76rem; }
+.research-detail-field dd { margin: 0; overflow-wrap: anywhere; font-size: 0.88rem; line-height: 1.5; white-space: pre-wrap; }
+.research-status-control { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+.research-status-control h3 { margin: 0 auto 0 0; font: 500 1.1rem Georgia, serif; }
+.research-status-control label { color: var(--admin-muted); font-size: 0.8rem; }
+.research-status-control select { min-height: 36px; padding: 6px 9px; border: 1px solid var(--admin-line); border-radius: 4px; background: white; color: var(--admin-ink); }
+
 @media (max-width: 800px) {
   .admin-page { padding: 0 18px 30px; }
   .admin-workspace { grid-template-columns: 1fr; }
@@ -145,4 +162,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
   .summary-item { flex-direction: row; align-items: center; justify-content: space-between; border-right: 0; border-bottom: 1px solid var(--admin-line); }
   .summary-item:last-child { border-bottom: 0; }
   .transcript-message { max-width: 100%; }
+  .research-detail-list { grid-template-columns: 1fr; }
+  .research-status-control { align-items: flex-start; flex-wrap: wrap; }
+  .research-status-control h3 { flex: 0 0 100%; }
 }

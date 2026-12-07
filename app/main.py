@@ -41,9 +41,24 @@ async def chat_index() -> FileResponse:
     return FileResponse(base_dir / "templates" / "index.html")
 
 
+@app.get("/human-support/")
+async def human_support_index() -> FileResponse:
+    return FileResponse(base_dir / "templates" / "index.html")
+
+
+@app.get("/advocates/")
+async def advocates_index() -> FileResponse:
+    return FileResponse(base_dir / "templates" / "advocates.html")
+
+
 @app.get("/admin/")
 async def admin_index() -> FileResponse:
     return FileResponse(base_dir / "templates" / "admin.html")
+
+
+@app.get("/admin/human-support/")
+async def admin_human_support_index() -> FileResponse:
+    return FileResponse(base_dir / "templates" / "admin-human-support.html")
 
 
 @app.get("/health")

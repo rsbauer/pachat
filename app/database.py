@@ -116,4 +116,68 @@ def init_db() -> None:
                 );
                 """
             )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS human_support_interest_responses (
+                    id UUID PRIMARY KEY,
+                    user_id UUID NOT NULL UNIQUE REFERENCES app_users(id) ON DELETE CASCADE,
+                    survey_version INTEGER NOT NULL DEFAULT 1,
+                    support_level TEXT NOT NULL CHECK (
+                        support_level IN ('conversation', 'document_review', 'ongoing_guidance')
+                    ),
+                    preferred_format TEXT NOT NULL CHECK (
+                        preferred_format IN ('phone', 'video', 'messaging')
+                    ),
+                    price_band TEXT NOT NULL CHECK (
+                        price_band IN ('free_only', 'under_25', '25_49', '50_99', '100_plus', 'unsure')
+                    ),
+                    contact_email TEXT,
+                    contact_consent_at TIMESTAMPTZ,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    CHECK (
+                        (contact_email IS NULL AND contact_consent_at IS NULL)
+                        OR (contact_email IS NOT NULL AND contact_consent_at IS NOT NULL)
+                    )
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS advocate_applications (
+                    id UUID PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    region TEXT NOT NULL,
+                    timezone TEXT NOT NULL,
+                    years_experience INTEGER NOT NULL CHECK (years_experience BETWEEN 0 AND 80),
+                    credentials TEXT NOT NULL DEFAULT '',
+                    case_types TEXT[] NOT NULL,
+                    support_services TEXT[] NOT NULL,
+                    formats TEXT[] NOT NULL,
+                    availability_days TEXT[] NOT NULL,
+                    availability_times TEXT[] NOT NULL,
+                    monthly_capacity INTEGER NOT NULL CHECK (monthly_capacity BETWEEN 1 AND 100),
+                    consultation_rate_usd INTEGER CHECK (
+                        consultation_rate_usd IS NULL OR consultation_rate_usd BETWEEN 1 AND 10000
+                    ),
+                    document_review_rate_usd INTEGER CHECK (
+                        document_review_rate_usd IS NULL OR document_review_rate_usd BETWEEN 1 AND 10000
+                    ),
+                    experience_summary TEXT NOT NULL DEFAULT '',
+                    contact_consent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    status TEXT NOT NULL DEFAULT 'new' CHECK (
+                        status IN ('new', 'reviewing', 'follow_up', 'accepted', 'closed')
+                    ),
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                """
+            )
+            cur.execute(
+                """
+                CREATE INDEX IF NOT EXISTS advocate_applications_created_at_idx
+                ON advocate_applications (created_at DESC);
+                """
+            )
             conn.commit()

@@ -755,6 +755,266 @@ input:focus-visible {
   max-width: 760px;
 }
 
+.survey-panel .home-header {
+  margin-bottom: 12px;
+}
+
+.survey-form,
+.survey-secondary-link {
+  max-width: 760px;
+}
+
+.survey-fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.survey-fieldset legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.survey-option {
+  min-height: 42px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.survey-option:hover {
+  border-color: var(--line);
+  background: #f8faf8;
+}
+
+.survey-option input,
+.survey-consent input {
+  flex: 0 0 auto;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.survey-option span {
+  display: grid;
+  gap: 3px;
+  line-height: 1.45;
+}
+
+.survey-option small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.survey-fieldset .field-hint {
+  margin: -4px 0 2px;
+}
+
+.survey-contact {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.survey-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.survey-contact > div > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.survey-contact input[type="email"],
+.advocate-form input[type="text"],
+.advocate-form input[type="email"],
+.advocate-form input[type="number"],
+.advocate-form select,
+.advocate-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.survey-status {
+  min-height: 1.4em;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.survey-status.is-error {
+  color: #9e382f;
+}
+
+.survey-secondary-link {
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.survey-secondary-link a,
+.advocate-secondary-link a {
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
+.advocate-page {
+  background: #f8faf8;
+}
+
+.advocate-header {
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px clamp(18px, 5vw, 72px);
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+}
+
+.advocate-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-family: Georgia, serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.advocate-brand small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 600 0.7rem 'Avenir Next', 'Segoe UI', sans-serif;
+}
+
+.advocate-header > a:last-child {
+  color: var(--accent-hover);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.advocate-content {
+  width: min(900px, calc(100% - 36px));
+  margin: 0 auto;
+  padding: 44px 0 64px;
+}
+
+.advocate-intro {
+  max-width: 720px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.advocate-intro h1 {
+  margin: 0;
+  font: 500 clamp(2rem, 5vw, 2.7rem)/1.15 Georgia, serif;
+}
+
+.advocate-intro > p:last-child {
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.advocate-form {
+  max-width: 760px;
+}
+
+.advocate-field-grid,
+.advocate-choice-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.advocate-field-grid {
+  margin: 24px 0;
+}
+
+.advocate-field,
+.advocate-field-grid > div,
+.advocate-field-grid > div > label,
+.advocate-field > label,
+.advocate-choice-columns > div {
+  min-width: 0;
+}
+
+.advocate-field-grid label,
+.advocate-field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.advocate-field-grid > div > label span,
+.advocate-field > label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.advocate-field {
+  margin: 22px 0;
+}
+
+.advocate-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.advocate-field .field-hint {
+  margin: 6px 0 0;
+}
+
+.advocate-choice-columns {
+  gap: 22px;
+}
+
+.advocate-choice-columns .field-hint {
+  margin: 0 0 5px;
+  font-weight: 600;
+}
+
+.advocate-field-grid .field-hint {
+  margin: 0 0 5px;
+}
+
+.advocate-consent {
+  margin: 24px 0 12px;
+}
+
+.advocate-form > .primary-button {
+  width: auto;
+  min-width: 190px;
+  padding: 0 18px;
+}
+
+.advocate-secondary-link {
+  margin-top: 26px;
+  font-size: 0.88rem;
+}
+
 .guided-step {
   padding: 28px 0 24px;
 }
@@ -1473,7 +1733,7 @@ button:disabled {
   .primary-navigation {
     grid-column: 1 / -1;
     grid-row: 2;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0;
     padding: 0;
     border-bottom: 0;
@@ -1600,6 +1860,25 @@ button:disabled {
   .home-panel {
     padding-right: 16px;
     padding-left: 16px;
+  }
+
+  .advocate-content {
+    width: calc(100% - 28px);
+    padding-top: 30px;
+  }
+
+  .advocate-header {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .advocate-field-grid,
+  .advocate-choice-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .advocate-header > a:last-child {
+    font-size: 0.78rem;
   }
 
   .denial-options {

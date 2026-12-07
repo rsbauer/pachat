@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f2f7f4" />
+    <title>Mendly | Advocate interest</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/advocate-application.js" defer></script>
+  </head>
+  <body class="advocate-page">
+    <header class="advocate-header">
+      <a class="advocate-brand" href="/" aria-label="Mendly home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>Mendly <small>Your Patient Advocate</small></span>
+      </a>
+      <a href="/human-support/">Human support interest</a>
+    </header>
+    <main class="advocate-content">
+      <header class="advocate-intro">
+        <p class="eyebrow">Advocate network research</p>
+        <h1>Interested in supporting patients?</h1>
+        <p>We’re exploring a network of patient advocates who can help people navigate insurance and billing questions. This form is for research only; we are not accepting cases or promising paid work at this time.</p>
+      </header>
+      <form id="advocate-form" class="advocate-form">
+        <div class="advocate-field-grid">
+          <div>
+            <label for="advocate-name">Name</label>
+            <input id="advocate-name" name="name" type="text" maxlength="100" autocomplete="name" required />
+          </div>
+          <div>
+            <label for="advocate-email">Email address</label>
+            <input id="advocate-email" name="email" type="email" maxlength="254" autocomplete="email" required />
+          </div>
+          <div>
+            <label for="advocate-region">Region</label>
+            <input id="advocate-region" name="region" type="text" maxlength="120" placeholder="State, province, or country" required />
+          </div>
+          <div>
+            <label for="advocate-timezone">Time zone</label>
+            <input id="advocate-timezone" name="timezone" type="text" maxlength="64" placeholder="For example, Eastern Time" required />
+          </div>
+          <div>
+            <label for="advocate-years">Years of relevant experience</label>
+            <input id="advocate-years" name="years-experience" type="number" min="0" max="80" step="1" required />
+          </div>
+          <div>
+            <label for="advocate-capacity">Cases or consultations you could take per month</label>
+            <input id="advocate-capacity" name="monthly-capacity" type="number" min="1" max="100" step="1" required />
+          </div>
+        </div>
+
+        <div class="advocate-field">
+          <label for="advocate-credentials">Relevant training or credentials <span>(optional)</span></label>
+          <textarea id="advocate-credentials" name="credentials" rows="3" maxlength="500"></textarea>
+        </div>
+        <div class="advocate-field">
+          <label for="advocate-experience">Briefly describe your relevant experience <span>(optional)</span></label>
+          <textarea id="advocate-experience" name="experience-summary" rows="4" maxlength="1000" aria-describedby="advocate-experience-note"></textarea>
+          <p id="advocate-experience-note" class="field-hint">Do not include names or details about patients or specific cases.</p>
+        </div>
+
+        <fieldset class="survey-fieldset">
+          <legend>What types of issues do you have experience with?</legend>
+          <label class="survey-option"><input type="checkbox" name="case-types" value="insurance_denial" /><span>Insurance denials</span></label>
+          <label class="survey-option"><input type="checkbox" name="case-types" value="billing" /><span>Medical billing</span></label>
+          <label class="survey-option"><input type="checkbox" name="case-types" value="prior_authorization" /><span>Prior authorization</span></label>
+          <label class="survey-option"><input type="checkbox" name="case-types" value="coverage" /><span>Coverage and benefits</span></label>
+          <label class="survey-option"><input type="checkbox" name="case-types" value="other" /><span>Other patient advocacy</span></label>
+        </fieldset>
+        <fieldset class="survey-fieldset">
+          <legend>What support could you offer?</legend>
+          <label class="survey-option"><input type="checkbox" name="support-services" value="consultation" /><span>One-to-one consultation</span></label>
+          <label class="survey-option"><input type="checkbox" name="support-services" value="document_review" /><span>Document review and next steps</span></label>
+          <label class="survey-option"><input type="checkbox" name="support-services" value="appeal_guidance" /><span>Appeal guidance</span></label>
+          <label class="survey-option"><input type="checkbox" name="support-services" value="ongoing_guidance" /><span>Ongoing guidance</span></label>
+        </fieldset>
+        <fieldset class="survey-fieldset">
+          <legend>Which formats would work for you?</legend>
+          <label class="survey-option"><input type="checkbox" name="formats" value="phone" /><span>Phone</span></label>
+          <label class="survey-option"><input type="checkbox" name="formats" value="video" /><span>Video</span></label>
+          <label class="survey-option"><input type="checkbox" name="formats" value="messaging" /><span>Messaging</span></label>
+          <label class="survey-option"><input type="checkbox" name="formats" value="document_review" /><span>Document review</span></label>
+        </fieldset>
+        <fieldset class="survey-fieldset">
+          <legend>When are you generally available?</legend>
+          <div class="advocate-choice-columns">
+            <div>
+              <p class="field-hint">Days</p>
+              <label class="survey-option"><input type="checkbox" name="availability-days" value="weekday" /><span>Weekdays</span></label>
+              <label class="survey-option"><input type="checkbox" name="availability-days" value="weekend" /><span>Weekends</span></label>
+            </div>
+            <div>
+              <p class="field-hint">Times in your time zone</p>
+              <label class="survey-option"><input type="checkbox" name="availability-times" value="morning" /><span>Morning</span></label>
+              <label class="survey-option"><input type="checkbox" name="availability-times" value="afternoon" /><span>Afternoon</span></label>
+              <label class="survey-option"><input type="checkbox" name="availability-times" value="evening" /><span>Evening</span></label>
+            </div>
+          </div>
+        </fieldset>
+        <fieldset class="survey-fieldset">
+          <legend>What rates would you consider? <span class="field-hint">Optional, in US dollars</span></legend>
+          <div class="advocate-field-grid">
+            <div>
+              <label for="advocate-consultation-rate">30-minute consultation</label>
+              <input id="advocate-consultation-rate" name="consultation-rate" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Amount in USD" />
+            </div>
+            <div>
+              <label for="advocate-review-rate">Review one insurance letter and provide written next steps</label>
+              <input id="advocate-review-rate" name="document-review-rate" type="number" min="1" max="10000" step="1" inputmode="numeric" placeholder="Amount in USD" />
+            </div>
+          </div>
+        </fieldset>
+        <label class="survey-consent advocate-consent">
+          <input id="advocate-contact-consent" type="checkbox" required />
+          <span>I agree that Mendly may contact me by email about this research or a possible pilot. This is not a promise of work.</span>
+        </label>
+        <p id="advocate-status" class="survey-status" role="status" aria-live="polite"></p>
+        <button id="advocate-submit" class="primary-button" type="submit">Share my interest</button>
+      </form>
+      <p class="advocate-secondary-link"><a href="/human-support/">Back to human support interest</a></p>
+    </main>
+  </body>
+</html>

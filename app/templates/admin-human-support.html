@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e9eeeb" />
+    <title>Mendly | Human support research</title>
+    <link rel="stylesheet" href="/static/admin.css" />
+    <script src="/static/admin-human-support.js" defer></script>
+  </head>
+  <body>
+    <main class="admin-page">
+      <header class="admin-header">
+        <a class="admin-brand" href="/" aria-label="Mendly home">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span>Mendly <small>Administration</small></span>
+        </a>
+        <div class="admin-account">
+          <a class="admin-section-link" href="/admin/">Account overview</a>
+          <span id="admin-identity" class="admin-identity"></span>
+          <button id="admin-signout" class="quiet-button" type="button" hidden>Sign out</button>
+        </div>
+      </header>
+
+      <section class="admin-intro">
+        <div>
+          <p class="eyebrow">Research</p>
+          <h1>Human support interest</h1>
+          <p class="admin-description">Survey and advocate application data is visible only to admins. Email addresses are not verified in this release.</p>
+        </div>
+        <p id="page-status" class="page-status" role="status" aria-live="polite">Checking access...</p>
+      </section>
+
+      <nav class="research-tabs" aria-label="Human support research">
+        <button id="interest-tab" class="research-tab is-active" type="button" aria-pressed="true">Patient interest</button>
+        <button id="advocates-tab" class="research-tab" type="button" aria-pressed="false">Advocate applicants</button>
+      </nav>
+
+      <div class="admin-workspace research-workspace">
+        <section class="users-panel" aria-labelledby="research-list-heading">
+          <div class="section-heading">
+            <div>
+              <p id="list-eyebrow" class="eyebrow">Patients</p>
+              <h2 id="research-list-heading">Interest responses</h2>
+            </div>
+            <span id="record-count" class="subtle-count"></span>
+          </div>
+          <label class="search-label" for="record-search">Search responses</label>
+          <input id="record-search" class="search-input" type="search" placeholder="Username or support type" autocomplete="off" />
+          <div id="record-list" class="user-list" aria-live="polite"></div>
+        </section>
+        <section id="record-detail" class="detail-panel" aria-live="polite" aria-label="Selected research response">
+          <div class="empty-detail">
+            <span class="empty-rule" aria-hidden="true"></span>
+            <h2>Select a response</h2>
+            <p>Details will appear here. Do not copy patient chat or document details into these records.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

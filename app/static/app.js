@@ -2,6 +2,7 @@ const messagesEl = document.getElementById('messages');
 const emptyState = document.getElementById('empty-state');
 const sessionLoading = document.getElementById('session-loading');
 const homePanel = document.getElementById('home-panel');
+const humanSupportPanel = document.getElementById('human-support-panel');
 const chatPanel = document.querySelector('.chat-panel');
 const guidedForm = document.getElementById('guided-form');
 const guidedConversation = document.getElementById('guided-conversation');
@@ -133,20 +134,27 @@ async function enterApplication(user) {
   sessionLoading.hidden = true;
   authScreen.hidden = true;
   appShell.hidden = false;
-  const isChatPage = window.location.pathname.startsWith('/chat');
-  homePanel.hidden = isChatPage;
-  chatPanel.hidden = !isChatPage;
-  newChatButton.hidden = !isChatPage;
+  const path = window.location.pathname;
+  const page = path.startsWith('/chat')
+    ? 'chat'
+    : path.startsWith('/human-support')
+      ? 'human-support'
+      : 'home';
+  homePanel.hidden = page !== 'home';
+  humanSupportPanel.hidden = page !== 'human-support';
+  chatPanel.hidden = page !== 'chat';
+  newChatButton.hidden = page !== 'chat';
   document.querySelectorAll('[data-page-link]').forEach((link) => {
-    if (link.dataset.pageLink === (isChatPage ? 'chat' : 'home')) {
+    if (link.dataset.pageLink === page) {
       link.setAttribute('aria-current', 'page');
     } else {
       link.removeAttribute('aria-current');
     }
   });
   accountDisplayName.textContent = user.display_name;
-  if (isChatPage) await restoreSession();
-  else await restoreGuidedHome();
+  if (page === 'chat') await restoreSession();
+  else if (page === 'home') await restoreGuidedHome();
+  else if (page === 'human-support') await loadHumanSupportInterest();
 }
 
 function showRecoveryCode(code) {
@@ -1115,6 +1123,71 @@ function handleDragLeave(event) {
   }
 }
 
+async function loadHumanSupportInterest() {
+  const form = document.getElementById('human-support-form');
+  const status = document.getElementById('human-support-status');
+  const submitButton = document.getElementById('human-support-submit');
+  status.classList.remove('is-error');
+  status.textContent = 'Loading your saved response…';
+  try {
+    const response = await apiFetch('/api/human-support/interest');
+    const result = await responseJson(response);
+    if (!result.response) {
+      status.textContent = '';
+      return;
+    }
+
+    const saved = result.response;
+    form.querySelector(`[name="support-level"][value="${saved.support_level}"]`).checked = true;
+    form.querySelector(`[name="support-format"][value="${saved.preferred_format}"]`).checked = true;
+    form.querySelector(`[name="price-band"][value="${saved.price_band}"]`).checked = true;
+    const wantsContact = Boolean(saved.contact_email);
+    document.getElementById('human-support-contact-consent').checked = wantsContact;
+    const emailField = document.getElementById('human-support-email-field');
+    const emailInput = document.getElementById('human-support-email');
+    emailField.hidden = !wantsContact;
+    emailInput.required = wantsContact;
+    emailInput.value = saved.contact_email || '';
+    submitButton.textContent = 'Update my responses';
+    status.textContent = 'Your saved response is loaded. You can change your answers or withdraw email contact consent.';
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add('is-error');
+  }
+}
+
+async function submitHumanSupportInterest(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitButton = document.getElementById('human-support-submit');
+  const status = document.getElementById('human-support-status');
+  const wantsContact = document.getElementById('human-support-contact-consent').checked;
+  status.classList.remove('is-error');
+  submitButton.disabled = true;
+  status.textContent = 'Saving your response…';
+  try {
+    const response = await apiFetch('/api/human-support/interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        support_level: form.querySelector('[name="support-level"]:checked').value,
+        preferred_format: form.querySelector('[name="support-format"]:checked').value,
+        price_band: form.querySelector('[name="price-band"]:checked').value,
+        wants_contact: wantsContact,
+        contact_email: wantsContact ? document.getElementById('human-support-email').value.trim() : null,
+      }),
+    });
+    await responseJson(response);
+    status.textContent = 'Thank you. Your responses have been saved.';
+    submitButton.textContent = 'Update my responses';
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add('is-error');
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
 chatForm.addEventListener('submit', sendPrompt);
 guidedAnswerForm.addEventListener('submit', submitGuidedAnswer);
 guidedForm.addEventListener('submit', startGuidedChat);
@@ -1173,6 +1246,14 @@ document.getElementById('files-open').addEventListener('click', () => {
 document.getElementById('logout').addEventListener('click', signOut);
 document.getElementById('profile-form').addEventListener('submit', saveProfile);
 document.getElementById('password-form').addEventListener('submit', savePassword);
+document.getElementById('human-support-form').addEventListener('submit', submitHumanSupportInterest);
+document.getElementById('human-support-contact-consent').addEventListener('change', (event) => {
+  const emailField = document.getElementById('human-support-email-field');
+  const emailInput = document.getElementById('human-support-email');
+  emailField.hidden = !event.currentTarget.checked;
+  emailInput.required = event.currentTarget.checked;
+  if (!event.currentTarget.checked) emailInput.value = '';
+});
 document.querySelectorAll('[data-close-dialog]').forEach((button) => {
   button.addEventListener('click', () => document.getElementById(button.dataset.closeDialog).close());
 });

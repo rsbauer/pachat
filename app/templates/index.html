@@ -75,6 +75,7 @@
         <nav class="primary-navigation" aria-label="Main">
           <a href="/" data-page-link="home">Guided help</a>
           <a href="/chat/" data-page-link="chat">Chat</a>
+          <a href="/human-support/" data-page-link="human-support">Human support</a>
         </nav>
         <nav class="account-actions" aria-label="Account">
           <button id="history-open" class="sidebar-action" type="button">Chat history</button>
@@ -181,6 +182,60 @@
           <button id="continue-in-chat" class="primary-button guided-primary" type="button" hidden>Continue in chat</button>
         </section>
         <p class="home-disclaimer">For care guidance and organization. Not for emergencies or a replacement for your care team.</p>
+      </section>
+
+      <section id="human-support-panel" class="home-panel survey-panel" aria-labelledby="human-support-title" hidden>
+        <header class="home-header">
+          <p class="eyebrow">Help from a person</p>
+          <h2 id="human-support-title">Would human support be helpful?</h2>
+          <p>We’re exploring a service where patients can talk with a human advocate. It isn’t available yet, and this survey does not commit you to anything.</p>
+        </header>
+        <form id="human-support-form" class="survey-form">
+          <fieldset class="survey-fieldset">
+            <legend>What level of support would interest you most?</legend>
+            <label class="survey-option">
+              <input type="radio" name="support-level" value="conversation" required />
+              <span><strong>One conversation</strong><small>A 30-minute conversation about one insurance or billing issue.</small></span>
+            </label>
+            <label class="survey-option">
+              <input type="radio" name="support-level" value="document_review" />
+              <span><strong>Document review</strong><small>Review one insurance letter and receive written next steps.</small></span>
+            </label>
+            <label class="survey-option">
+              <input type="radio" name="support-level" value="ongoing_guidance" />
+              <span><strong>Ongoing guidance</strong><small>Up to two conversations about one issue. This would not include submitting an appeal for you.</small></span>
+            </label>
+          </fieldset>
+          <fieldset class="survey-fieldset">
+            <legend>How would you prefer to get support?</legend>
+            <label class="survey-option"><input type="radio" name="support-format" value="phone" required /><span>Phone</span></label>
+            <label class="survey-option"><input type="radio" name="support-format" value="video" /><span>Video</span></label>
+            <label class="survey-option"><input type="radio" name="support-format" value="messaging" /><span>Messaging</span></label>
+          </fieldset>
+          <fieldset class="survey-fieldset">
+            <legend>For that level of support, what price range would you consider?</legend>
+            <p class="field-hint">This is a hypothetical question in US dollars. No service is available for purchase.</p>
+            <label class="survey-option"><input type="radio" name="price-band" value="free_only" required /><span>I would only use free support</span></label>
+            <label class="survey-option"><input type="radio" name="price-band" value="under_25" /><span>Under $25</span></label>
+            <label class="survey-option"><input type="radio" name="price-band" value="25_49" /><span>$25–$49</span></label>
+            <label class="survey-option"><input type="radio" name="price-band" value="50_99" /><span>$50–$99</span></label>
+            <label class="survey-option"><input type="radio" name="price-band" value="100_plus" /><span>$100 or more</span></label>
+            <label class="survey-option"><input type="radio" name="price-band" value="unsure" /><span>Not sure</span></label>
+          </fieldset>
+          <div class="survey-contact">
+            <label class="survey-consent">
+              <input id="human-support-contact-consent" type="checkbox" />
+              <span>You may email me if a human-support pilot becomes available. This is not a commitment to buy.</span>
+            </label>
+            <div id="human-support-email-field" hidden>
+              <label for="human-support-email">Email address</label>
+              <input id="human-support-email" type="email" maxlength="254" autocomplete="email" />
+            </div>
+          </div>
+          <p id="human-support-status" class="survey-status" role="status" aria-live="polite"></p>
+          <button id="human-support-submit" class="primary-button" type="submit">Share my interest</button>
+        </form>
+        <p class="survey-secondary-link">Are you a patient advocate? <a href="/advocates/">Tell us about your interest</a>.</p>
       </section>
 
       <section class="chat-panel" aria-label="Patient advocate chat">

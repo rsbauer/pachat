@@ -28,6 +28,16 @@ from auth import (
 )
 from config import settings
 from document_context import build_document_context
+from human_support import (
+    create_advocate_application,
+    delete_advocate_application,
+    delete_interest_response,
+    get_interest_response,
+    list_advocate_applications,
+    list_interest_responses,
+    save_interest_response,
+    update_advocate_application_status,
+)
 from intake import (
     MAX_FILE_COUNT,
     MAX_UPLOAD_SIZE,
@@ -38,9 +48,12 @@ from intake import (
     store_documents,
 )
 from models import (
+    AdvocateApplicationRequest,
+    AdvocateApplicationStatusUpdate,
     ChatMessageFeedback,
     ChatRequest,
     GuidedTurnRequest,
+    HumanSupportInterestRequest,
     LoginRequest,
     PasswordUpdate,
     ProfileUpdate,
@@ -134,6 +147,41 @@ async def api_admin_delete_file(document_id: UUID, _admin: dict = Depends(requir
     return {"status": "deleted"}
 
 
+@router.get("/api/admin/human-support/interest")
+async def api_admin_human_support_interest(_admin: dict = Depends(require_admin)):
+    return await run_in_threadpool(list_interest_responses)
+
+
+@router.delete("/api/admin/human-support/interest/{response_id}")
+async def api_admin_delete_human_support_interest(response_id: UUID, _admin: dict = Depends(require_admin)):
+    if not await run_in_threadpool(delete_interest_response, response_id):
+        raise HTTPException(status_code=404, detail="Survey response not found")
+    return {"status": "deleted"}
+
+
+@router.get("/api/admin/human-support/advocates")
+async def api_admin_advocate_applications(_admin: dict = Depends(require_admin)):
+    return await run_in_threadpool(list_advocate_applications)
+
+
+@router.patch("/api/admin/human-support/advocates/{application_id}")
+async def api_admin_update_advocate_application(
+    application_id: UUID,
+    payload: AdvocateApplicationStatusUpdate,
+    _admin: dict = Depends(require_admin),
+):
+    if not await run_in_threadpool(update_advocate_application_status, application_id, payload.status):
+        raise HTTPException(status_code=404, detail="Advocate application not found")
+    return {"status": payload.status}
+
+
+@router.delete("/api/admin/human-support/advocates/{application_id}")
+async def api_admin_delete_advocate_application(application_id: UUID, _admin: dict = Depends(require_admin)):
+    if not await run_in_threadpool(delete_advocate_application, application_id):
+        raise HTTPException(status_code=404, detail="Advocate application not found")
+    return {"status": "deleted"}
+
+
 @router.post("/api/auth/register", status_code=201)
 async def api_register(payload: RegisterRequest, response: Response):
     username = payload.username.lower()
@@ -208,6 +256,27 @@ async def api_logout(request: Request, response: Response):
 @router.get("/api/auth/me")
 async def api_current_user(user: dict = Depends(get_current_user)):
     return _public_user(user)
+
+
+@router.post("/api/human-support/interest", status_code=201)
+async def api_submit_human_support_interest(
+    payload: HumanSupportInterestRequest,
+    user: dict = Depends(get_current_user),
+):
+    result = await run_in_threadpool(save_interest_response, user["id"], payload.model_dump())
+    return {"status": "saved", "response": result}
+
+
+@router.get("/api/human-support/interest")
+async def api_get_human_support_interest(user: dict = Depends(get_current_user)):
+    response = await run_in_threadpool(get_interest_response, user["id"])
+    return {"response": response}
+
+
+@router.post("/api/advocate-applications", status_code=201)
+async def api_submit_advocate_application(payload: AdvocateApplicationRequest):
+    application = await run_in_threadpool(create_advocate_application, payload.model_dump())
+    return {"status": "received", "application_id": application["id"]}
 
 
 @router.patch("/api/auth/profile")
