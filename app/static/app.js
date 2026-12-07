@@ -235,7 +235,61 @@ async function restoreAuthentication() {
   }
 }
 
-function addMessage(role, text) {
+function addFeedbackControls(row, messageId, rating) {
+  const controls = document.createElement('div');
+  controls.className = 'message-feedback';
+  controls.setAttribute('role', 'group');
+  controls.setAttribute('aria-label', 'Rate this response');
+
+  const options = [
+    { rating: 'up', label: 'Helpful', icon: '👍' },
+    { rating: 'down', label: 'Not helpful', icon: '👎' },
+  ];
+  const buttons = options.map(({ rating: optionRating, label, icon }) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'message-feedback-button';
+    button.textContent = icon;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', String(rating === optionRating));
+    button.classList.toggle('is-selected', rating === optionRating);
+    button.addEventListener('click', async () => {
+      buttons.forEach((option) => { option.disabled = true; });
+      status.textContent = '';
+      try {
+        await responseJson(await apiFetch(
+          `/api/sessions/${encodeURIComponent(state.sessionId)}/messages/${messageId}/feedback`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rating: optionRating }),
+          },
+        ));
+        buttons.forEach((option, index) => {
+          const selected = options[index].rating === optionRating;
+          option.classList.toggle('is-selected', selected);
+          option.setAttribute('aria-pressed', String(selected));
+        });
+        status.textContent = 'Feedback saved.';
+      } catch (error) {
+        status.textContent = `Feedback could not be saved. ${error.message}`;
+      } finally {
+        buttons.forEach((option) => { option.disabled = false; });
+      }
+    });
+    controls.appendChild(button);
+    return button;
+  });
+
+  const status = document.createElement('span');
+  status.className = 'message-feedback-status';
+  status.setAttribute('aria-live', 'polite');
+  controls.appendChild(status);
+  row.appendChild(controls);
+}
+
+function addMessage(role, text, messageId = null, feedback = null) {
   emptyState.hidden = true;
   const row = document.createElement('div');
   row.className = `message ${role}`;
@@ -245,6 +299,9 @@ function addMessage(role, text) {
   bubble.textContent = text;
 
   row.appendChild(bubble);
+  if (role === 'assistant' && messageId !== null) {
+    addFeedbackControls(row, messageId, feedback);
+  }
   messagesEl.appendChild(row);
   messagesEl.scrollTop = messagesEl.scrollHeight;
 }
@@ -489,8 +546,13 @@ async function restoreSession(sessionId = localStorage.getItem('pachat.sessionId
     state.availableDocuments = session.documents || [];
     state.documentIds = state.availableDocuments.map((file) => file.id);
     updateChatDocumentStatus();
-    state.messages = session.messages.map(({ role, content }) => ({ role, content }));
-    state.messages.forEach(({ role, content }) => addMessage(role, content));
+    state.messages = session.messages.map(({ id, role, content, feedback }) => ({
+      id,
+      role,
+      content,
+      feedback,
+    }));
+    state.messages.forEach(({ id, role, content, feedback }) => addMessage(role, content, id, feedback));
   } catch (error) {
     console.error(error);
     setStatus('History unavailable');
@@ -569,6 +631,7 @@ async function sendPrompt(event) {
   bubble.textContent = '';
   assistantBubble.appendChild(bubble);
   messagesEl.appendChild(assistantBubble);
+  let assistantMessageId = null;
 
   try {
     const response = await apiFetch('/api/chat', {
@@ -620,6 +683,7 @@ async function sendPrompt(event) {
           if (state.guidedMode) localStorage.setItem('pachat.guidedSessionId', state.sessionId);
         }
         if (parsed.error) throw new Error(parsed.error);
+        if (parsed.message_id) assistantMessageId = parsed.message_id;
 
         const text = parsed.content || '';
         if (text) {
@@ -629,7 +693,15 @@ async function sendPrompt(event) {
       }
     }
 
-    state.messages.push({ role: 'assistant', content: bubble.textContent });
+    if (assistantMessageId !== null) {
+      addFeedbackControls(assistantBubble, assistantMessageId, null);
+      state.messages.push({
+        id: assistantMessageId,
+        role: 'assistant',
+        content: bubble.textContent,
+        feedback: null,
+      });
+    }
     setStatus('Ready');
   } catch (error) {
     bubble.textContent = error.message || 'The model request failed. Check the Ollama connection and worker logs.';

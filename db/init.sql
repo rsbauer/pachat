@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     content TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     model_name TEXT,
-    token_count INTEGER
+    token_count INTEGER,
+    feedback TEXT CHECK (feedback IS NULL OR feedback IN ('up', 'down'))
 );
 
 CREATE TABLE IF NOT EXISTS uploaded_documents (

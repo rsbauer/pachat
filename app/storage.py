@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID, uuid4
 
 from database import get_db_connection
@@ -88,7 +89,7 @@ def prepare_chat(
     return session_id, messages
 
 
-def save_assistant_message(user_id: UUID, session_id: UUID, content: str, model_name: str) -> None:
+def save_assistant_message(user_id: UUID, session_id: UUID, content: str, model_name: str) -> int | None:
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
@@ -96,14 +97,44 @@ def save_assistant_message(user_id: UUID, session_id: UUID, content: str, model_
                 INSERT INTO chat_messages (session_id, role, content, model_name)
                 SELECT id, 'assistant', %s, %s FROM chat_sessions
                 WHERE id = %s AND user_id = %s
+                RETURNING id
                 """,
                 (content, model_name, session_id, user_id),
             )
-            if cursor.rowcount:
+            row = cursor.fetchone()
+            if row is not None:
                 cursor.execute(
                     "UPDATE chat_sessions SET updated_at = NOW() WHERE id = %s AND user_id = %s",
                     (session_id, user_id),
                 )
+                return row[0]
+    return None
+
+
+def set_message_feedback(
+    user_id: UUID,
+    session_id: UUID,
+    message_id: int,
+    rating: Literal["up", "down"],
+) -> bool:
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE chat_messages AS messages
+                SET feedback = %s
+                FROM chat_sessions AS sessions
+                WHERE messages.id = %s
+                    AND messages.session_id = %s
+                    AND messages.role = 'assistant'
+                    AND sessions.id = messages.session_id
+                    AND sessions.user_id = %s
+                    AND sessions.status = 'active'
+                RETURNING messages.id
+                """,
+                (rating, message_id, session_id, user_id),
+            )
+            return cursor.fetchone() is not None
 
 
 def get_session(user_id: UUID, session_id: UUID) -> dict | None:
@@ -123,7 +154,7 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
 
             cursor.execute(
                 """
-                SELECT role, content, created_at
+                SELECT id, role, content, created_at, feedback
                 FROM chat_messages
                 WHERE session_id = %s
                 ORDER BY id
@@ -131,8 +162,14 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
                 (session_id,),
             )
             messages = [
-                {"role": role, "content": content, "created_at": created_at}
-                for role, content, created_at in cursor.fetchall()
+                {
+                    "id": message_id,
+                    "role": role,
+                    "content": content,
+                    "created_at": created_at,
+                    "feedback": feedback,
+                }
+                for message_id, role, content, created_at, feedback in cursor.fetchall()
             ]
             cursor.execute(
                 """

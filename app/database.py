@@ -81,8 +81,15 @@ def init_db() -> None:
                     content TEXT NOT NULL,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     model_name TEXT,
-                    token_count INTEGER
+                    token_count INTEGER,
+                    feedback TEXT CHECK (feedback IS NULL OR feedback IN ('up', 'down'))
                 );
+                """
+            )
+            cur.execute(
+                """
+                ALTER TABLE chat_messages
+                ADD COLUMN IF NOT EXISTS feedback TEXT CHECK (feedback IS NULL OR feedback IN ('up', 'down'));
                 """
             )
             cur.execute(

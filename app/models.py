@@ -26,6 +26,10 @@ class ChatResponse(BaseModel):
     error: str | None = None
 
 
+class ChatMessageFeedback(BaseModel):
+    rating: Literal["up", "down"]
+
+
 class GuidedTurnRequest(BaseModel):
     issue: str = Field(..., min_length=1, max_length=240)
     denial: Literal["Yes", "No", "I'm not sure"] | None = None

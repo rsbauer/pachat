@@ -38,6 +38,7 @@ from intake import (
     store_documents,
 )
 from models import (
+    ChatMessageFeedback,
     ChatRequest,
     GuidedTurnRequest,
     LoginRequest,
@@ -55,6 +56,7 @@ from storage import (
     list_user_sessions,
     prepare_chat,
     save_assistant_message,
+    set_message_feedback,
 )
 
 router = APIRouter()
@@ -325,6 +327,25 @@ async def api_get_session(session_id: UUID, user: dict = Depends(get_current_use
     return session
 
 
+@router.put("/api/sessions/{session_id}/messages/{message_id}/feedback")
+async def api_set_message_feedback(
+    session_id: UUID,
+    message_id: int,
+    payload: ChatMessageFeedback,
+    user: dict = Depends(get_current_user),
+):
+    updated = await run_in_threadpool(
+        set_message_feedback,
+        user["id"],
+        session_id,
+        message_id,
+        payload.rating,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Assistant response not found")
+    return {"rating": payload.rating}
+
+
 @router.get("/api/sessions")
 async def api_list_user_sessions(user: dict = Depends(get_current_user)):
     sessions = await run_in_threadpool(list_user_sessions, user["id"])
@@ -470,13 +491,17 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
         else:
             if response_parts:
                 try:
-                    await run_in_threadpool(
+                    message_id = await run_in_threadpool(
                         save_assistant_message,
                         user["id"],
                         session_id,
                         "".join(response_parts),
                         settings.OLLAMA_MODEL,
                     )
+                    if message_id is None:
+                        yield f"data: {json.dumps({'error': 'The response could not be saved'})}\n\n"
+                    else:
+                        yield f"data: {json.dumps({'message_id': message_id})}\n\n"
                 except Exception:
                     logger.exception("Failed to persist assistant response")
                     yield f"data: {json.dumps({'error': 'The response could not be saved'})}\n\n"

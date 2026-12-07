@@ -269,6 +269,52 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         get_session_mock.assert_called_once_with(user["id"], session_id)
 
+    @patch("routes.set_message_feedback", return_value=True)
+    def test_user_can_rate_an_assistant_response(self, set_feedback):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        session_id = uuid4()
+        message_id = 123
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.put(
+                f"/api/sessions/{session_id}/messages/{message_id}/feedback",
+                json={"rating": "down"},
+            )
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"rating": "down"})
+        set_feedback.assert_called_once_with(user["id"], session_id, message_id, "down")
+
+    @patch("routes.set_message_feedback", return_value=False)
+    def test_user_cannot_rate_a_message_outside_their_chat(self, set_feedback):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.put(
+                f"/api/sessions/{uuid4()}/messages/123/feedback",
+                json={"rating": "up"},
+            )
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 404)
+        set_feedback.assert_called_once()
+
+    def test_feedback_endpoint_rejects_unknown_rating(self):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.put(
+                f"/api/sessions/{uuid4()}/messages/123/feedback",
+                json={"rating": "neutral"},
+            )
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 422)
+
     def test_guided_turn_returns_options_and_saves_readable_chat_history(self):
         user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
         session_id = uuid4()
@@ -309,7 +355,7 @@ class RouteTests(unittest.TestCase):
         self.assertIn("clear ordered steps to get it themselves", system_prompt)
         self.assertIn("Options:\n1. Unexpected charge\n2. Duplicate charge", save_assistant.call_args.args[2])
 
-    @patch("routes.save_assistant_message")
+    @patch("routes.save_assistant_message", return_value=42)
     @patch("routes.stream_chat")
     @patch("routes.prepare_chat")
     @patch("routes.build_document_context", return_value=("File: note.txt\nCare plan", ["encoded-image"]))
@@ -350,8 +396,9 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(stream_chat_mock.call_args.kwargs["document_context"], "File: note.txt\nCare plan")
         self.assertEqual(stream_chat_mock.call_args.kwargs["image_data"], ["encoded-image"])
         self.assertIsNone(stream_chat_mock.call_args.kwargs["system_prompt"])
+        self.assertIn('"message_id": 42', response.text)
 
-    @patch("routes.save_assistant_message")
+    @patch("routes.save_assistant_message", return_value=42)
     @patch("routes.stream_chat")
     @patch("routes.prepare_chat")
     @patch("routes.build_document_context", return_value=("", []))

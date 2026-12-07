@@ -1289,7 +1289,8 @@ input:focus-visible {
 }
 
 .message.assistant {
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .bubble {
@@ -1311,6 +1312,44 @@ input:focus-visible {
 .message.assistant .bubble {
   background: #f7faf8;
   color: var(--ink);
+}
+
+.message-feedback {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0 6px;
+}
+
+.message-feedback-button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.message-feedback-button:hover,
+.message-feedback-button.is-selected {
+  border-color: var(--line);
+  background: #f0f5f2;
+  color: var(--accent);
+}
+
+.message-feedback-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.message-feedback-status {
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .composer {

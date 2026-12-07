@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
-from storage import DocumentNotFoundError, get_session, list_user_sessions, prepare_chat
+from storage import DocumentNotFoundError, get_session, list_user_sessions, prepare_chat, set_message_feedback
 
 
 class FakeCursor:
@@ -100,14 +100,37 @@ class SessionDocumentTests(unittest.TestCase):
         timestamp = datetime.now(timezone.utc)
         cursor = FakeCursor(
             fetchone_values=[("Review", "model", timestamp, timestamp)],
-            fetchall_values=[[("user", "Review this file", timestamp)], [(document_id, "note.txt")]],
+            fetchall_values=[[(12, "assistant", "A response", timestamp, "up")], [(document_id, "note.txt")]],
         )
 
         with patch("storage.get_db_connection", return_value=FakeConnection(cursor)):
             session = get_session(user_id, session_id)
 
         self.assertEqual(session["documents"], [{"id": str(document_id), "filename": "note.txt"}])
-        self.assertEqual(session["messages"][0]["content"], "Review this file")
+        self.assertEqual(
+            session["messages"][0],
+            {
+                "id": 12,
+                "role": "assistant",
+                "content": "A response",
+                "created_at": timestamp,
+                "feedback": "up",
+            },
+        )
+
+    def test_feedback_update_only_targets_an_owned_assistant_message(self):
+        user_id = uuid4()
+        session_id = uuid4()
+        cursor = FakeCursor(fetchone_values=[(12,)])
+
+        with patch("storage.get_db_connection", return_value=FakeConnection(cursor)):
+            updated = set_message_feedback(user_id, session_id, 12, "down")
+
+        query, params = cursor.statements[0]
+        self.assertIn("messages.role = 'assistant'", query)
+        self.assertIn("sessions.user_id = %s", query)
+        self.assertEqual(params, ("down", 12, session_id, user_id))
+        self.assertTrue(updated)
 
     def test_prepare_chat_links_more_than_five_documents(self):
         user_id = uuid4()
