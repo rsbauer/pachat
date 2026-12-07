@@ -116,7 +116,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 .message-role { color: var(--admin-muted); font-size: 0.69rem; font-weight: 700; text-transform: uppercase; }
 .message-content { margin: 7px 0; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-time { color: var(--admin-muted); font-size: 0.68rem; }
-.message-feedback-rating { color: var(--admin-accent); font-size: 0.74rem; font-weight: 700; }
+.message-feedback-rating { margin-right: 0.5rem; color: var(--admin-accent); font-size: 0.74rem; font-weight: 700; }
 
 @media (max-width: 800px) {
   .admin-page { padding: 0 18px 30px; }
