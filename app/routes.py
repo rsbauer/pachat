@@ -43,6 +43,7 @@ from intake import (
     MAX_UPLOAD_SIZE,
     ScannerUnavailableError,
     delete_user_document,
+    delete_user_documents,
     get_user_document,
     list_user_documents,
     store_documents,
@@ -336,6 +337,12 @@ async def api_upload_documents(files: list[UploadFile] = File(...), user: dict =
 @router.get("/api/files")
 async def api_list_files(user: dict = Depends(get_current_user)):
     return await run_in_threadpool(list_user_documents, user["id"])
+
+
+@router.delete("/api/files")
+async def api_delete_all_files(user: dict = Depends(get_current_user)):
+    deleted = await run_in_threadpool(delete_user_documents, user["id"], settings.UPLOAD_DIR)
+    return {"status": "deleted", "deleted": deleted}
 
 
 @router.get("/api/files/{document_id}")

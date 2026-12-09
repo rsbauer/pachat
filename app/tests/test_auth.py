@@ -459,6 +459,7 @@ class RouteTests(unittest.TestCase):
         chat_response = self.client.post("/api/chat", json={"message": "test"})
         history_response = self.client.get("/api/sessions")
         files_response = self.client.get("/api/files")
+        delete_files_response = self.client.delete("/api/files")
         upload_response = self.client.post(
             "/api/uploads",
             files={"files": ("note.txt", b"test content", "text/plain")},
@@ -467,7 +468,21 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(chat_response.status_code, 401)
         self.assertEqual(history_response.status_code, 401)
         self.assertEqual(files_response.status_code, 401)
+        self.assertEqual(delete_files_response.status_code, 401)
         self.assertEqual(upload_response.status_code, 401)
+
+    @patch("routes.delete_user_documents", return_value=3)
+    def test_delete_all_files_is_scoped_to_the_authenticated_user(self, delete_documents):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.delete("/api/files")
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "deleted", "deleted": 3})
+        delete_documents.assert_called_once_with(user["id"], settings.UPLOAD_DIR)
 
     @patch("routes.create_session", return_value="opaque-session-token")
     @patch("routes.clear_login_attempts")

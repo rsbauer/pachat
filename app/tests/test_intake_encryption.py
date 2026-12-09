@@ -1,13 +1,22 @@
+from io import BytesIO
 import stat
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 from unittest.mock import patch
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from cryptography.fernet import Fernet
 
-from intake import _file_cipher, encrypt_existing_documents, get_user_document, store_documents
+from intake import (
+    _document_entries,
+    _file_cipher,
+    delete_user_documents,
+    encrypt_existing_documents,
+    get_user_document,
+    store_documents,
+)
 
 
 class FakeCursor:
@@ -57,6 +66,29 @@ class FileEncryptionTests(unittest.TestCase):
     def test_invalid_key_reports_fernet_format_requirement(self):
         with self.assertRaisesRegex(ValueError, "URL-safe base64 Fernet key"):
             _file_cipher("not-a-fernet-key")
+
+    def test_appledouble_files_are_ignored_in_uploads_and_zip_archives(self):
+        archive_content = BytesIO()
+        with ZipFile(archive_content, "w", ZIP_DEFLATED) as archive:
+            archive.writestr("__MACOSX/._archive-note.txt", b"metadata")
+            archive.writestr("documents/archive-note.txt", b"valid archive file")
+
+        documents, rejected = _document_entries(
+            [
+                ("._manual-note.txt", b"metadata"),
+                ("manual-note.txt", b"valid manual file"),
+                ("mac-upload.zip", archive_content.getvalue()),
+            ]
+        )
+
+        self.assertEqual(
+            documents,
+            [
+                ("manual-note.txt", b"valid manual file"),
+                ("archive-note.txt", b"valid archive file"),
+            ],
+        )
+        self.assertEqual(rejected, [])
 
     def test_existing_plaintext_file_is_migrated_and_permissions_restricted(self):
         user_id = uuid4()
@@ -122,6 +154,31 @@ class FileEncryptionTests(unittest.TestCase):
 
             self.assertEqual(document["content"], original)
             self.assertEqual(document_path.read_bytes(), encrypted)
+
+    def test_delete_user_documents_removes_only_the_users_files(self):
+        user_id = uuid4()
+        stored_names = ["first.txt", "second.txt", "../other-user.txt"]
+        cursor = FakeCursor(rows=[(stored_name,) for stored_name in stored_names])
+        with TemporaryDirectory() as upload_dir:
+            user_dir = Path(upload_dir) / str(user_id)
+            user_dir.mkdir()
+            for stored_name in stored_names[:2]:
+                (user_dir / stored_name).write_text("private")
+            other_user_file = Path(upload_dir) / "other-user.txt"
+            other_user_file.write_text("keep")
+
+            with patch("intake.get_db_connection", return_value=FakeConnection(cursor)):
+                deleted = delete_user_documents(user_id, upload_dir)
+
+            self.assertEqual(deleted, len(stored_names))
+            self.assertFalse((user_dir / "first.txt").exists())
+            self.assertFalse((user_dir / "second.txt").exists())
+            self.assertTrue(other_user_file.exists())
+            self.assertEqual(
+                [params for _query, params in cursor.statements],
+                [(user_id,)],
+            )
+            self.assertIn("RETURNING stored_name", cursor.statements[0][0])
 
     def test_new_upload_is_encrypted_before_it_is_written(self):
         user_id = uuid4()

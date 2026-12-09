@@ -141,6 +141,8 @@ def _document_entries(payloads: list[tuple[str, bytes]]) -> tuple[list[tuple[str
     extracted_total = 0
 
     for filename, content in payloads:
+        if Path(filename).name.startswith("._"):
+            continue
         if Path(filename).suffix.lower() != ".zip":
             if is_acceptable_document(filename, content):
                 documents.append((Path(filename).name, content))
@@ -150,7 +152,11 @@ def _document_entries(payloads: list[tuple[str, bytes]]) -> tuple[list[tuple[str
 
         try:
             with zipfile.ZipFile(BytesIO(content)) as archive:
-                items = [item for item in archive.infolist() if not item.is_dir()]
+                items = [
+                    item
+                    for item in archive.infolist()
+                    if not item.is_dir() and not PurePosixPath(item.filename).name.startswith("._")
+                ]
                 if len(items) > MAX_ARCHIVE_ITEMS:
                     raise ValueError("ZIP archive contains too many files")
                 for item in items:
@@ -307,3 +313,19 @@ def delete_user_document(user_id: UUID, document_id: UUID, upload_dir: str) -> b
     if Path(stored_name).name == stored_name:
         (Path(upload_dir) / str(user_id) / stored_name).unlink(missing_ok=True)
     return True
+
+
+def delete_user_documents(user_id: UUID, upload_dir: str) -> int:
+    with get_db_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM uploaded_documents WHERE user_id = %s RETURNING stored_name",
+                (user_id,),
+            )
+            stored_names = [row[0] for row in cursor.fetchall()]
+
+    user_dir = Path(upload_dir) / str(user_id)
+    for stored_name in stored_names:
+        if Path(stored_name).name == stored_name:
+            (user_dir / stored_name).unlink(missing_ok=True)
+    return len(stored_names)

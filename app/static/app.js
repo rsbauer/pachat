@@ -51,6 +51,7 @@ const chatHistoryDialog = document.getElementById('chat-history-dialog');
 const recoveryCodeDialog = document.getElementById('recovery-code-dialog');
 const recoveryCodeValue = document.getElementById('recovery-code-value');
 const managedFiles = document.getElementById('managed-files');
+const deleteAllFilesButton = document.getElementById('delete-all-files');
 
 const state = {
   messages: [],
@@ -955,10 +956,12 @@ async function loadManagedFiles() {
   const filesStatus = document.getElementById('files-status');
   filesStatus.textContent = 'Loading files…';
   managedFiles.replaceChildren();
+  deleteAllFilesButton.hidden = true;
   try {
     const response = await apiFetch('/api/files');
     const files = await responseJson(response);
     state.availableDocuments = files;
+    deleteAllFilesButton.hidden = files.length === 0;
     filesStatus.textContent = files.length ? '' : 'No files have been added yet.';
     updateChatDocumentStatus();
     for (const file of files) {
@@ -1022,6 +1025,23 @@ async function deleteManagedFile(file) {
     await loadManagedFiles();
   } catch (error) {
     document.getElementById('files-status').textContent = error.message;
+  }
+}
+
+async function deleteAllManagedFiles() {
+  const fileCount = managedFiles.children.length;
+  if (!fileCount || !window.confirm(`Delete all ${fileCount} files from your account? This cannot be undone.`)) return;
+  deleteAllFilesButton.disabled = true;
+  try {
+    const response = await apiFetch('/api/files', { method: 'DELETE' });
+    await responseJson(response);
+    state.documentIds = [];
+    updateChatDocumentStatus();
+    await loadManagedFiles();
+  } catch (error) {
+    document.getElementById('files-status').textContent = error.message;
+  } finally {
+    deleteAllFilesButton.disabled = false;
   }
 }
 
@@ -1243,6 +1263,7 @@ document.getElementById('files-open').addEventListener('click', () => {
   filesDialog.showModal();
   loadManagedFiles();
 });
+deleteAllFilesButton.addEventListener('click', deleteAllManagedFiles);
 document.getElementById('logout').addEventListener('click', signOut);
 document.getElementById('profile-form').addEventListener('submit', saveProfile);
 document.getElementById('password-form').addEventListener('submit', savePassword);
