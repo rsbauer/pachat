@@ -351,8 +351,12 @@ class RouteTests(unittest.TestCase):
         self.assertIn('"issue": "My bill seems wrong', prepare.call_args.args[2])
         complete.assert_awaited_once()
         system_prompt = complete.await_args.kwargs["system_prompt"]
-        self.assertIn("cannot access the internet", system_prompt)
-        self.assertIn("clear ordered steps to get it themselves", system_prompt)
+        self.assertIn("do not volunteer that you lack access to external systems", system_prompt)
+        self.assertIn("continue helping", system_prompt)
+        self.assertIn("When documents could help with any issue", system_prompt)
+        self.assertIn("invite the user to upload them using the file controls on this page or My files", system_prompt)
+        self.assertIn("Offer to review uploaded documents and help explain relevant details and next steps", system_prompt)
+        self.assertIn("Give useful guidance while waiting", system_prompt)
         self.assertIn("Options:\n1. Unexpected charge\n2. Duplicate charge", save_assistant.call_args.args[2])
 
     @patch("routes.save_assistant_message", return_value=42)
