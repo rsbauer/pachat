@@ -12,6 +12,8 @@ const guidedError = document.getElementById('guided-error');
 const guidedAnswerForm = document.getElementById('guided-answer-form');
 const guidedAnswerInput = document.getElementById('guided-answer-input');
 const chatDocumentStatus = document.getElementById('chat-document-status');
+const chatDocumentDetails = document.getElementById('chat-document-details');
+const chatDocumentSummary = document.getElementById('chat-document-summary');
 const chatForm = document.getElementById('chat-form');
 const promptInput = document.getElementById('prompt');
 const statusIndicator = document.getElementById('status-indicator');
@@ -22,6 +24,8 @@ const uploadForm = document.getElementById('upload-form');
 const documentFiles = document.getElementById('document-files');
 const uploadStatus = document.getElementById('upload-status');
 const uploadResults = document.getElementById('upload-results');
+const uploadResultsDetails = document.getElementById('upload-results-details');
+const uploadResultsSummary = document.getElementById('upload-results-summary');
 const uploadButton = document.getElementById('upload-button');
 const dropArea = document.getElementById('drop-area');
 const authScreen = document.getElementById('auth-screen');
@@ -340,10 +344,9 @@ function resetConversation(removeStoredSession) {
 
 function updateChatDocumentStatus() {
   const selectedDocuments = state.availableDocuments.filter((file) => state.documentIds.includes(file.id));
-  chatDocumentStatus.hidden = selectedDocuments.length === 0;
-  chatDocumentStatus.textContent = selectedDocuments.length
-    ? `Using ${selectedDocuments.length} file(s): ${selectedDocuments.map((file) => file.filename).join(', ')}`
-    : '';
+  chatDocumentDetails.hidden = selectedDocuments.length === 0;
+  chatDocumentSummary.textContent = `Using ${selectedDocuments.length} file(s) in this chat`;
+  chatDocumentStatus.textContent = selectedDocuments.map((file) => file.filename).join(', ');
 }
 
 function createRequestBody(prompt) {
@@ -734,6 +737,8 @@ async function uploadDocuments(files) {
   uploadButton.disabled = true;
   uploadStatus.textContent = `Scanning and saving ${files.length} file(s)…`;
   uploadResults.textContent = '';
+  uploadResultsDetails.hidden = true;
+  uploadResultsDetails.open = false;
 
   try {
     const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
@@ -755,6 +760,10 @@ async function uploadDocuments(files) {
       const item = document.createElement('li');
       item.textContent = `Not saved: ${file.filename} (${file.reason})`;
       uploadResults.appendChild(item);
+    }
+    if (uploadResults.childElementCount) {
+      uploadResultsSummary.textContent = `Show upload results (${uploadResults.childElementCount})`;
+      uploadResultsDetails.hidden = false;
     }
     uploadStatus.textContent = `${result.uploaded.length} file(s) saved and selected for this chat.`;
     updateChatDocumentStatus();

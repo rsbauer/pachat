@@ -1503,6 +1503,17 @@ input:focus-visible {
   font-size: 0.84rem;
 }
 
+#upload-results-details {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 0.84rem;
+}
+
+#upload-results-details summary,
+.chat-document-details summary {
+  cursor: pointer;
+}
+
 .messages {
   flex: 1;
   min-height: 0;
@@ -1514,13 +1525,17 @@ input:focus-visible {
   background: #fff;
 }
 
-.chat-document-status {
-  margin: 0;
+.chat-document-details {
+  flex: 0 0 auto;
   padding: 8px 40px;
   border-top: 1px solid var(--line);
   background: #fff;
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+.chat-document-status {
+  margin: 6px 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -1827,7 +1842,7 @@ button:disabled {
     padding: 22px;
   }
 
-  .chat-document-status {
+  .chat-document-details {
     padding-right: 22px;
     padding-left: 22px;
   }
@@ -1943,7 +1958,7 @@ button:disabled {
     padding-left: 16px;
   }
 
-  .chat-document-status {
+  .chat-document-details {
     padding-right: 16px;
     padding-left: 16px;
   }

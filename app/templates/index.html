@@ -254,7 +254,10 @@
             </div>
           </div>
           <p id="upload-status" aria-live="polite">PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default.</p>
-          <ul id="upload-results" aria-live="polite"></ul>
+          <details id="upload-results-details" hidden>
+            <summary id="upload-results-summary">Show upload results</summary>
+            <ul id="upload-results" aria-live="polite"></ul>
+          </details>
         </form>
         <div class="chat-actions">
           <button id="new-chat" class="secondary-button chat-new-button" type="button">+ New Conversation</button>
@@ -267,7 +270,10 @@
           </div>
         </div>
 
-        <p id="chat-document-status" class="chat-document-status" aria-live="polite" hidden></p>
+        <details id="chat-document-details" class="chat-document-details" hidden>
+          <summary id="chat-document-summary"></summary>
+          <p id="chat-document-status" class="chat-document-status" aria-live="polite"></p>
+        </details>
         <form id="chat-form" class="composer">
           <textarea
             id="prompt"
