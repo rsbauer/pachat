@@ -244,21 +244,23 @@
           <h2>What would you like help with?</h2>
           <p class="care-note">AI responses can be incomplete and are not a substitute for advice from your care team.</p>
         </header>
-        <form id="upload-form" class="intake-form">
-          <label for="document-files">Add documents the assistant requested</label>
-          <div id="drop-area" class="drop-area">
-            <p class="drop-hint" aria-hidden="true">Drop files here, or choose them below</p>
-            <div class="intake-controls">
-              <input id="document-files" name="files" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.tif,.txt,.rtf,.md,.markdown,.csv,.tsv,.log,.json,.xml,.yaml,.yml,.zip,text/*,image/*" />
-              <button type="submit" id="upload-button">Add files</button>
+        <details id="upload-section" class="intake-section" open>
+          <summary>Add documents the assistant requested</summary>
+          <form id="upload-form" class="intake-form">
+            <div id="drop-area" class="drop-area">
+              <p class="drop-hint" aria-hidden="true">Drop files here, or choose them below</p>
+              <div class="intake-controls">
+                <input id="document-files" name="files" type="file" aria-label="Choose documents to upload" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.tif,.txt,.rtf,.md,.markdown,.csv,.tsv,.log,.json,.xml,.yaml,.yml,.zip,text/*,image/*" />
+                <button type="submit" id="upload-button">Add files</button>
+              </div>
             </div>
-          </div>
-          <p id="upload-status" aria-live="polite">PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default.</p>
-          <details id="upload-results-details" hidden>
-            <summary id="upload-results-summary">Show upload results</summary>
-            <ul id="upload-results" aria-live="polite"></ul>
-          </details>
-        </form>
+            <p id="upload-status" aria-live="polite">PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default.</p>
+            <details id="upload-results-details" hidden>
+              <summary id="upload-results-summary">Show upload results</summary>
+              <ul id="upload-results" aria-live="polite"></ul>
+            </details>
+          </form>
+        </details>
         <div class="chat-actions">
           <button id="new-chat" class="secondary-button chat-new-button" type="button">+ New Conversation</button>
         </div>

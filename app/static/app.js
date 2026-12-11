@@ -21,6 +21,7 @@ const sendButton = document.getElementById('send-button');
 const newChatButton = document.getElementById('new-chat');
 const historyOpenButton = document.getElementById('history-open');
 const uploadForm = document.getElementById('upload-form');
+const uploadSection = document.getElementById('upload-section');
 const documentFiles = document.getElementById('document-files');
 const uploadStatus = document.getElementById('upload-status');
 const uploadResults = document.getElementById('upload-results');
@@ -573,6 +574,7 @@ async function restoreSession(sessionId = localStorage.getItem('pachat.sessionId
 
 function startNewChat() {
   resetConversation(true);
+  uploadSection.open = true;
   setStatus('Ready');
   promptInput.focus();
 }
@@ -714,6 +716,7 @@ async function sendPrompt(event) {
         feedback: null,
       });
     }
+    uploadSection.open = false;
     setStatus('Ready');
   } catch (error) {
     bubble.textContent = error.message || 'The model request failed. Check the Ollama connection and worker logs.';

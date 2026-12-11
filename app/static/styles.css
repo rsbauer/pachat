@@ -1434,18 +1434,27 @@ input:focus-visible {
   line-height: 1.5;
 }
 
-.intake-form {
-  padding: 18px 40px 16px;
+.intake-section {
+  flex: 0 0 auto;
+  padding: 0 40px;
   border-bottom: 1px solid var(--line);
   background: var(--accent-soft);
 }
 
-.intake-form label {
-  display: block;
-  margin-bottom: 9px;
+.intake-section > summary {
+  padding: 18px 0;
   color: var(--accent);
   font-size: 0.9rem;
   font-weight: 650;
+  cursor: pointer;
+}
+
+.intake-section[open] > summary {
+  padding-bottom: 12px;
+}
+
+.intake-form {
+  padding: 0 0 16px;
 }
 
 .drop-area {
@@ -1833,8 +1842,9 @@ button:disabled {
     font-size: 1.55rem;
   }
 
-  .intake-form {
-    padding: 16px 22px;
+  .intake-section {
+    padding-right: 22px;
+    padding-left: 22px;
   }
 
   .messages {
@@ -1947,7 +1957,7 @@ button:disabled {
   }
 
   .chat-header,
-  .intake-form,
+  .intake-section,
   .chat-actions {
     padding-right: 16px;
     padding-left: 16px;
