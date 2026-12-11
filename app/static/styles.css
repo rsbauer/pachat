@@ -1020,6 +1020,386 @@ input:focus-visible {
   font-size: 0.88rem;
 }
 
+.pet-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #fffaf1;
+  color: #293d37;
+}
+
+.pet-header,
+.pet-footer {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 30px;
+}
+
+.pet-header {
+  min-height: 82px;
+}
+
+.pet-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pet-brand .brand-mark {
+  border-radius: 15px;
+  background: #42785e;
+}
+
+.pet-brand strong,
+.pet-brand small {
+  display: block;
+}
+
+.pet-brand strong {
+  font: 600 1.15rem Georgia, serif;
+}
+
+.pet-brand small {
+  margin-top: 3px;
+  color: #68786d;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.pet-header-link,
+.pet-footer a {
+  color: #356a51;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pet-header-link:hover,
+.pet-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pet-page a:focus-visible {
+  outline: 3px solid #a45b20;
+  outline-offset: 3px;
+}
+
+.pet-main {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 16px 30px 56px;
+}
+
+.pet-hero {
+  min-height: 470px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.95fr);
+  align-items: center;
+  gap: 36px;
+  overflow: hidden;
+  padding: 46px 56px;
+  border: 1px solid #f1e4c9;
+  border-radius: 26px;
+  background: #fff3d9;
+}
+
+.pet-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+}
+
+.pet-eyebrow {
+  margin: 0 0 14px;
+  color: #52775d;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pet-coming-soon {
+  width: fit-content;
+  margin: 0 0 15px;
+  padding: 6px 11px;
+  border: 1px solid #d5e5d3;
+  border-radius: 999px;
+  background: #f3faed;
+  color: #416d50;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.pet-hero h1 {
+  max-width: 560px;
+  margin: 0;
+  color: #2b493a;
+  font: 500 clamp(2.35rem, 5vw, 4rem)/1.07 Georgia, serif;
+  letter-spacing: -0.035em;
+}
+
+.pet-hero-description {
+  max-width: 510px;
+  margin: 20px 0 0;
+  color: #586d60;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.pet-primary-link {
+  min-height: 46px;
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 0 17px;
+  border-radius: 7px;
+  background: #42785e;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.pet-primary-link:hover {
+  transform: translateY(-1px);
+  background: #315f49;
+}
+
+.pet-launch-note {
+  margin: 12px 0 0;
+  color: #6b796e;
+  font-size: 0.78rem;
+}
+
+.pet-hero-art {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  justify-self: center;
+}
+
+.pet-hero-art svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: block;
+}
+
+.pet-art-sun {
+  position: absolute;
+  top: 6%;
+  right: 12%;
+  width: 112px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f9d98e;
+}
+
+.pet-art-ground {
+  fill: #dcebd4;
+}
+
+.pet-cat-tail {
+  fill: none;
+  stroke: #536a54;
+  stroke-width: 17;
+  stroke-linecap: round;
+}
+
+.pet-cat-body {
+  fill: #70866a;
+}
+
+.pet-cat-ear,
+.pet-cat-face {
+  fill: #859a7d;
+}
+
+.pet-cat-mark,
+.pet-cat-smile {
+  fill: none;
+  stroke: #354c3c;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.pet-dog-body {
+  fill: #d99559;
+}
+
+.pet-dog-ear {
+  fill: #a96842;
+  stroke: #a96842;
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pet-dog-face {
+  fill: #e6aa70;
+}
+
+.pet-dog-muzzle {
+  fill: #f8e9d1;
+}
+
+.pet-dog-nose {
+  fill: #493c36;
+}
+
+.pet-dog-smile {
+  fill: none;
+  stroke: #493c36;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.pet-scarf {
+  fill: #d97758;
+}
+
+.pet-scarf-knot {
+  fill: #c9654e;
+}
+
+.pet-art-heart {
+  fill: #df896c;
+}
+
+.pet-art-sparkle {
+  fill: #d39150;
+  stroke: #d39150;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.pet-art-sticker {
+  position: absolute;
+  z-index: 2;
+  padding: 9px 13px;
+  border: 1px solid rgb(88 113 76 / 13%);
+  border-radius: 999px;
+  background: #fffdf6;
+  color: #526e53;
+  box-shadow: 0 5px 16px rgb(76 82 54 / 10%);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.pet-art-sticker-top {
+  top: 18%;
+  left: 0;
+  transform: rotate(-7deg);
+}
+
+.pet-art-sticker-bottom {
+  right: 0;
+  bottom: 8%;
+  transform: rotate(5deg);
+}
+
+.pet-art-sticker-bottom span {
+  color: #d97758;
+}
+
+.pet-good-things {
+  padding: 58px 12px 48px;
+}
+
+.pet-section-heading {
+  max-width: 670px;
+  margin: 0 auto 26px;
+  text-align: center;
+}
+
+.pet-section-heading h2 {
+  margin: 0;
+  color: #2b493a;
+  font: 500 clamp(1.7rem, 3.2vw, 2.45rem)/1.2 Georgia, serif;
+}
+
+.pet-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pet-feature-card {
+  min-height: 208px;
+  padding: 23px;
+  border: 1px solid #e8e9dc;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.pet-feature-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #f3f5e9;
+  font-size: 1.25rem;
+}
+
+.pet-feature-card h3 {
+  margin: 15px 0 7px;
+  color: #304c3d;
+  font: 600 1.05rem Georgia, serif;
+}
+
+.pet-feature-card p {
+  margin: 0;
+  color: #65756a;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.pet-care-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 23px 26px;
+  border: 1px solid #dce8d7;
+  border-radius: 14px;
+  background: #f1f7eb;
+}
+
+.pet-care-icon {
+  flex: 0 0 auto;
+  color: #54815d;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.pet-care-note h2 {
+  margin: 0;
+  color: #345641;
+  font: 600 1rem Georgia, serif;
+}
+
+.pet-care-note p {
+  margin: 7px 0 0;
+  color: #5d7061;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.pet-footer {
+  color: #6b796e;
+  font-size: 0.78rem;
+}
+
 .guided-step {
   padding: 28px 0 24px;
 }
@@ -1834,6 +2214,39 @@ button:disabled {
     gap: 8px;
   }
 
+  .pet-header,
+  .pet-footer {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
+  .pet-main {
+    padding: 12px 22px 40px;
+  }
+
+  .pet-hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 38px 36px 28px;
+  }
+
+  .pet-hero-art {
+    width: min(100%, 400px);
+  }
+
+  .pet-good-things {
+    padding: 46px 8px 38px;
+  }
+
+  .pet-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pet-feature-card {
+    min-height: 0;
+  }
+
   .issue-options {
     grid-template-columns: 1fr;
   }
@@ -1895,6 +2308,36 @@ button:disabled {
   .advocate-content {
     width: calc(100% - 28px);
     padding-top: 30px;
+  }
+
+  .pet-header,
+  .pet-footer {
+    gap: 10px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .pet-main {
+    padding: 8px 14px 30px;
+  }
+
+  .pet-hero {
+    gap: 18px;
+    padding: 30px 21px 22px;
+  }
+
+  .pet-hero-art {
+    width: min(100%, 340px);
+  }
+
+  .pet-good-things {
+    padding: 38px 2px 30px;
+  }
+
+  .pet-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .advocate-header {
