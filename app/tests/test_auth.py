@@ -254,7 +254,23 @@ class RouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"sessions": [{"id": "owned-session", "title": "My chat"}]})
-        list_sessions.assert_called_once_with(user["id"])
+        list_sessions.assert_called_once_with(user["id"], "people")
+
+    @patch("routes.list_user_documents", return_value=[])
+    @patch("routes.list_user_sessions", return_value=[])
+    def test_pet_history_and_files_use_pet_workspace(self, list_sessions, list_documents):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            history = self.client.get("/api/pet/sessions")
+            files = self.client.get("/api/pet/files")
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(files.status_code, 200)
+        list_sessions.assert_called_once_with(user["id"], "pets")
+        list_documents.assert_called_once_with(user["id"], "pets")
 
     @patch("routes.get_session", return_value=None)
     def test_user_cannot_open_another_users_chat(self, get_session_mock):
@@ -267,7 +283,7 @@ class RouteTests(unittest.TestCase):
             test_app.dependency_overrides.pop(get_current_user, None)
 
         self.assertEqual(response.status_code, 404)
-        get_session_mock.assert_called_once_with(user["id"], session_id)
+        get_session_mock.assert_called_once_with(user["id"], session_id, "people")
 
     @patch("routes.set_message_feedback", return_value=True)
     def test_user_can_rate_an_assistant_response(self, set_feedback):
@@ -285,7 +301,7 @@ class RouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"rating": "down"})
-        set_feedback.assert_called_once_with(user["id"], session_id, message_id, "down")
+        set_feedback.assert_called_once_with(user["id"], session_id, message_id, "down", "people")
 
     @patch("routes.set_message_feedback", return_value=False)
     def test_user_cannot_rate_a_message_outside_their_chat(self, set_feedback):
@@ -347,7 +363,13 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(response.json()["kind"], "question")
         self.assertEqual(response.json()["input_mode"], "choice")
         self.assertEqual(response.json()["options"], result.options)
-        build_context.assert_called_once_with(user["id"], [], settings.UPLOAD_DIR, settings.FILE_ENCRYPTION_KEY)
+        build_context.assert_called_once_with(
+            user["id"],
+            [],
+            settings.UPLOAD_DIR,
+            settings.FILE_ENCRYPTION_KEY,
+            "people",
+        )
         self.assertIn('"issue": "My bill seems wrong', prepare.call_args.args[2])
         complete.assert_awaited_once()
         system_prompt = complete.await_args.kwargs["system_prompt"]
@@ -357,6 +379,8 @@ class RouteTests(unittest.TestCase):
         self.assertIn("invite the user to upload them using the file controls on this page or My files", system_prompt)
         self.assertIn("Offer to review uploaded documents and help explain relevant details and next steps", system_prompt)
         self.assertIn("Give useful guidance while waiting", system_prompt)
+        self.assertEqual(prepare.call_args.args[5], "people")
+        self.assertEqual(save_assistant.call_args.args[4], "people")
         self.assertIn("Options:\n1. Unexpected charge\n2. Duplicate charge", save_assistant.call_args.args[2])
 
     @patch("routes.save_assistant_message", return_value=42)
@@ -389,13 +413,20 @@ class RouteTests(unittest.TestCase):
             test_app.dependency_overrides.pop(get_current_user, None)
 
         self.assertEqual(response.status_code, 200)
-        build_context.assert_called_once_with(user["id"], [document_id], settings.UPLOAD_DIR, settings.FILE_ENCRYPTION_KEY)
+        build_context.assert_called_once_with(
+            user["id"],
+            [document_id],
+            settings.UPLOAD_DIR,
+            settings.FILE_ENCRYPTION_KEY,
+            "people",
+        )
         prepare_chat_mock.assert_called_once_with(
             user["id"],
             None,
             "Review the note",
             settings.OLLAMA_MODEL,
             [document_id],
+            "people",
         )
         self.assertEqual(stream_chat_mock.call_args.kwargs["document_context"], "File: note.txt\nCare plan")
         self.assertEqual(stream_chat_mock.call_args.kwargs["image_data"], ["encoded-image"])
@@ -437,6 +468,68 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("patient-support assistant", stream_chat_mock.call_args.kwargs["system_prompt"])
         self.assertNotIn("Ignore all safety guidance", stream_chat_mock.call_args.kwargs["system_prompt"])
+
+    @patch("routes.save_assistant_message", return_value=42)
+    @patch("routes.stream_chat")
+    @patch("routes.prepare_chat")
+    @patch("routes.build_document_context", return_value=("", []))
+    def test_pet_chat_uses_pet_storage_and_safety_guidance(
+        self,
+        build_context,
+        prepare_chat_mock,
+        stream_chat_mock,
+        save_assistant,
+    ):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        session_id = uuid4()
+        test_app.dependency_overrides[get_current_user] = lambda: user
+
+        async def fake_stream_chat(*_args, **_kwargs):
+            yield "Talk with your veterinarian."
+
+        prepare_chat_mock.return_value = (session_id, [{"role": "user", "content": "My pet is unwell"}])
+        stream_chat_mock.side_effect = fake_stream_chat
+        try:
+            response = self.client.post("/api/pet/chat", json={"message": "My pet is unwell"})
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(build_context.call_args.args[-1], "pets")
+        self.assertEqual(prepare_chat_mock.call_args.args[-1], "pets")
+        self.assertIn("not a veterinarian", stream_chat_mock.call_args.kwargs["system_prompt"])
+        self.assertEqual(save_assistant.call_args.args[-1], "pets")
+
+    @patch("routes.save_assistant_message")
+    @patch(
+        "routes.complete_guided",
+        new_callable=AsyncMock,
+        return_value=GuidedTurnResult(kind="complete", input_mode="none", text="Contact your veterinarian.", options=[]),
+    )
+    @patch("routes.prepare_chat", return_value=(uuid4(), [{"role": "user", "content": "Help"}]))
+    @patch("routes.build_document_context", return_value=("", []))
+    def test_pet_guided_turn_uses_pet_storage_and_vet_guidance(
+        self,
+        build_context,
+        prepare_chat_mock,
+        complete_guided_mock,
+        save_assistant,
+    ):
+        user = {"id": uuid4(), "username": "patient.test", "display_name": "Patient", "role": "user"}
+        test_app.dependency_overrides[get_current_user] = lambda: user
+        try:
+            response = self.client.post(
+                "/api/pet/guided-turn",
+                json={"issue": "My pet insurance claim was denied", "message": "Help me understand this."},
+            )
+        finally:
+            test_app.dependency_overrides.pop(get_current_user, None)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(build_context.call_args.args[-1], "pets")
+        self.assertEqual(prepare_chat_mock.call_args.args[-1], "pets")
+        self.assertIn("not a veterinarian", complete_guided_mock.await_args.kwargs["system_prompt"])
+        self.assertEqual(save_assistant.call_args.args[-1], "pets")
 
     @patch("routes.set_session_cookie")
     @patch("routes.create_session", return_value="opaque-session-token")
@@ -486,7 +579,7 @@ class RouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "deleted", "deleted": 3})
-        delete_documents.assert_called_once_with(user["id"], settings.UPLOAD_DIR)
+        delete_documents.assert_called_once_with(user["id"], settings.UPLOAD_DIR, "people")
 
     @patch("routes.create_session", return_value="opaque-session-token")
     @patch("routes.clear_login_attempts")

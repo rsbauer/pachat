@@ -58,6 +58,26 @@ const recoveryCodeValue = document.getElementById('recovery-code-value');
 const managedFiles = document.getElementById('managed-files');
 const deleteAllFilesButton = document.getElementById('delete-all-files');
 
+const isPetHost = window.location.hostname.toLowerCase() === 'pet.mendly.care';
+const isPetWorkspace = window.location.pathname.startsWith('/pet/') || isPetHost;
+const petHomePath = isPetHost ? '/' : '/pet/';
+const petChatPath = isPetHost ? '/chat/' : '/pet/chat/';
+const petVetResourcesPath = isPetHost ? '/vet-resources/' : '/pet/vet-resources/';
+const apiPrefix = isPetWorkspace ? '/api/pet' : '/api';
+const sessionStorageKeys = isPetWorkspace
+  ? {
+      session: 'pachat.pet.sessionId',
+      guidedSession: 'pachat.pet.guidedSessionId',
+      guidedIssue: 'pachat.pet.guidedIssue',
+      guidedDenial: 'pachat.pet.guidedDenial',
+    }
+  : {
+      session: 'pachat.sessionId',
+      guidedSession: 'pachat.guidedSessionId',
+      guidedIssue: 'pachat.guidedIssue',
+      guidedDenial: 'pachat.guidedDenial',
+    };
+
 const state = {
   messages: [],
   sessionId: null,
@@ -72,9 +92,98 @@ const state = {
   guidedSessionId: null,
   guidedBusy: false,
   guidedComplete: false,
+  workspace: isPetWorkspace ? 'pets' : 'people',
 };
 
-const denialIssue = 'My insurance denied a service or drug';
+const denialIssue = isPetWorkspace
+  ? 'My pet insurance claim was denied'
+  : 'My insurance denied a service or drug';
+
+function workspaceApi(path) {
+  return `${apiPrefix}${path}`;
+}
+
+function configurePetWorkspace() {
+  if (!isPetWorkspace) return;
+
+  document.body.classList.add('pet-workspace');
+  document.body.dataset.workspace = 'pets';
+  document.title = 'Mendly for pets | Pet care and insurance support';
+  document.querySelector('.auth-eyebrow').textContent = 'Pet parent access';
+  document.querySelector('.auth-intro h1').textContent = 'A calmer place to work through questions about your pet.';
+  document.querySelector('.auth-intro-note').textContent = 'Sign in to continue to your pet conversations and care documents.';
+  document.querySelector('.auth-disclaimer').textContent = 'For general information and help organizing next steps. Not for emergencies or a replacement for a veterinarian.';
+  document.querySelector('.auth-content > .eyebrow').textContent = 'Pet parent access';
+  document.querySelector('.brand p').textContent = 'For pets & their people';
+
+  const homeLink = document.querySelector('[data-page-link="home"]');
+  homeLink.href = petHomePath;
+  const chatLink = document.querySelector('[data-page-link="chat"]');
+  chatLink.href = petChatPath;
+  const resourcesLink = document.querySelector('[data-page-link="human-support"]');
+  resourcesLink.href = petVetResourcesPath;
+  resourcesLink.textContent = 'Vet resources';
+  document.getElementById('history-open').textContent = 'Pet chat history';
+  document.getElementById('files-open').textContent = 'Pet files';
+  document.querySelector('.primary-navigation').setAttribute('aria-label', 'Pet help');
+  document.querySelector('.account-actions').setAttribute('aria-label', 'Pet account');
+  document.querySelector('.sidebar').setAttribute('aria-label', 'Mendly pet navigation');
+
+  document.querySelector('#home-panel .home-header .eyebrow').textContent = 'Support for pets & their people';
+  document.getElementById('home-title').textContent = 'How can I help you and your pet?';
+  document.querySelector('#home-panel .home-header > p:last-child').textContent = 'Choose a topic to get started. You can also upload a policy, vet bill, or care document if it would help.';
+  document.getElementById('issue-title').textContent = 'What would you like help with?';
+
+  const issueOptions = document.querySelector('.issue-options');
+  const issueLegend = issueOptions.querySelector('legend');
+  issueOptions.replaceChildren(issueLegend);
+  issueLegend.textContent = 'Choose a pet health or insurance question';
+  const issues = [
+    denialIssue,
+    "I don't understand my pet insurance coverage",
+    'My vet bill or estimate is confusing',
+    "I need help understanding my pet's test results or records",
+    'I want to prepare questions for my veterinarian',
+    "I'm concerned about my pet's symptoms",
+    'Something else about my pet',
+  ];
+  for (const issue of issues) {
+    const label = document.createElement('label');
+    label.className = 'issue-option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'issue';
+    input.value = issue;
+    const text = document.createElement('span');
+    text.textContent = issue;
+    label.append(input, text);
+    issueOptions.append(label);
+  }
+
+  document.getElementById('denial-title').textContent = 'Do you have the claim denial notice?';
+  document.querySelector('.denial-options legend').textContent = 'Do you have the claim denial notice?';
+  document.querySelector('#denial-upload > label').textContent = 'Upload the claim denial notice';
+  document.querySelector('#denial-upload > p').textContent = 'PDF, Office, image, and text files are accepted. You can add other records later if they would help.';
+  document.querySelector('.guided-document-note').textContent = 'If more information is needed, the assistant can ask for specific documents such as a pet insurance policy, claim letter, vet bill, or test results. Upload only files you want it to use.';
+  document.querySelector('.home-disclaimer').textContent = 'For general information and help organizing next steps. Not for emergencies or a replacement for a veterinarian.';
+  document.querySelector('.chat-panel').setAttribute('aria-label', 'Pet health and insurance chat');
+  document.querySelector('.chat-header .eyebrow').textContent = 'Pet-care support';
+  document.querySelector('.chat-header h2').textContent = 'What would you like help with?';
+  document.querySelector('.care-note').textContent = 'AI responses can be incomplete and are not a substitute for advice from your veterinarian.';
+  document.querySelector('#upload-section summary').textContent = 'Add pet care or insurance documents';
+  document.getElementById('upload-status').textContent = 'PDF, Office, image, and text files are accepted. ZIP archives are unpacked. New uploads are selected for this chat by default.';
+  document.querySelector('#empty-state .empty-kicker').textContent = 'A good place to begin';
+  document.querySelector('#empty-state h3').textContent = "Tell us what's on your mind about your pet.";
+  document.querySelector('#empty-state > p:last-child').textContent = 'Ask about a pet insurance question, a veterinary document, or how to prepare for a conversation with your veterinarian.';
+
+  document.getElementById('files-title').textContent = 'Pet files';
+  document.querySelector('#files-dialog .files-note').textContent = 'These files are only available in your pet workspace.';
+  document.getElementById('delete-all-files').textContent = 'Delete all my pet files';
+  document.getElementById('chat-history-title').textContent = 'Pet chat history';
+  document.querySelector('#chat-history-dialog .files-note').textContent = 'Select a pet conversation to view it and continue chatting.';
+}
+
+configurePetWorkspace();
 
 async function apiFetch(url, options) {
   const response = await fetch(url, options);
@@ -141,13 +250,15 @@ async function enterApplication(user) {
   authScreen.hidden = true;
   appShell.hidden = false;
   const path = window.location.pathname;
-  const page = path.startsWith('/chat')
-    ? 'chat'
-    : path.startsWith('/human-support')
-      ? 'human-support'
-      : 'home';
+  const page = isPetWorkspace
+    ? (path.startsWith('/chat') || path.startsWith('/pet/chat') ? 'chat' : 'home')
+    : path.startsWith('/chat')
+      ? 'chat'
+      : path.startsWith('/human-support')
+        ? 'human-support'
+        : 'home';
   homePanel.hidden = page !== 'home';
-  humanSupportPanel.hidden = page !== 'human-support';
+  humanSupportPanel.hidden = isPetWorkspace || page !== 'human-support';
   chatPanel.hidden = page !== 'chat';
   newChatButton.hidden = page !== 'chat';
   document.querySelectorAll('[data-page-link]').forEach((link) => {
@@ -273,7 +384,7 @@ function addFeedbackControls(row, messageId, rating) {
       status.textContent = '';
       try {
         await responseJson(await apiFetch(
-          `/api/sessions/${encodeURIComponent(state.sessionId)}/messages/${messageId}/feedback`,
+          workspaceApi(`/sessions/${encodeURIComponent(state.sessionId)}/messages/${messageId}/feedback`),
           {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -333,10 +444,10 @@ function resetConversation(removeStoredSession) {
   state.guidedBusy = false;
   state.guidedComplete = false;
   if (removeStoredSession) {
-    localStorage.removeItem('pachat.sessionId');
-    localStorage.removeItem('pachat.guidedSessionId');
-    localStorage.removeItem('pachat.guidedIssue');
-    localStorage.removeItem('pachat.guidedDenial');
+    localStorage.removeItem(sessionStorageKeys.session);
+    localStorage.removeItem(sessionStorageKeys.guidedSession);
+    localStorage.removeItem(sessionStorageKeys.guidedIssue);
+    localStorage.removeItem(sessionStorageKeys.guidedDenial);
   }
   emptyState.hidden = false;
   messagesEl.replaceChildren(emptyState);
@@ -452,16 +563,16 @@ function updateGuidedResultControls(result) {
 }
 
 async function restoreGuidedHome() {
-  const sessionId = localStorage.getItem('pachat.guidedSessionId');
-  const issue = localStorage.getItem('pachat.guidedIssue');
+  const sessionId = localStorage.getItem(sessionStorageKeys.guidedSession);
+  const issue = localStorage.getItem(sessionStorageKeys.guidedIssue);
   if (!sessionId || !issue) return false;
 
   try {
-    const response = await apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}`);
+    const response = await apiFetch(workspaceApi(`/sessions/${encodeURIComponent(sessionId)}`));
     if (!response.ok) throw new Error('Could not restore guided session');
     const session = await response.json();
     state.guidedSessionId = session.id;
-    state.guidedDenial = localStorage.getItem('pachat.guidedDenial');
+    state.guidedDenial = localStorage.getItem(sessionStorageKeys.guidedDenial);
     state.documentIds = (session.documents || []).map((file) => file.id);
     state.availableDocuments = session.documents || [];
     showGuidedConversation(issue, state.guidedDenial);
@@ -508,7 +619,7 @@ async function requestGuidedTurn(message, initial = false) {
   guidedThinking.hidden = false;
   guidedAnswerForm.hidden = true;
   try {
-    const response = await apiFetch('/api/guided-turn', {
+    const response = await apiFetch(workspaceApi('/guided-turn'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -522,11 +633,11 @@ async function requestGuidedTurn(message, initial = false) {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.detail || 'The guided response could not be generated.');
     state.guidedSessionId = result.session_id;
-    localStorage.setItem('pachat.sessionId', result.session_id);
-    localStorage.setItem('pachat.guidedSessionId', result.session_id);
-    localStorage.setItem('pachat.guidedIssue', state.guidedIssue);
-    if (state.guidedDenial) localStorage.setItem('pachat.guidedDenial', state.guidedDenial);
-    else localStorage.removeItem('pachat.guidedDenial');
+    localStorage.setItem(sessionStorageKeys.session, result.session_id);
+    localStorage.setItem(sessionStorageKeys.guidedSession, result.session_id);
+    localStorage.setItem(sessionStorageKeys.guidedIssue, state.guidedIssue);
+    if (state.guidedDenial) localStorage.setItem(sessionStorageKeys.guidedDenial, state.guidedDenial);
+    else localStorage.removeItem(sessionStorageKeys.guidedDenial);
     renderGuidedTurn('assistant', result.text, result.options || [], result.kind === 'question');
     updateGuidedResultControls(result);
   } catch (error) {
@@ -542,20 +653,20 @@ async function requestGuidedTurn(message, initial = false) {
   }
 }
 
-async function restoreSession(sessionId = localStorage.getItem('pachat.sessionId')) {
+async function restoreSession(sessionId = localStorage.getItem(sessionStorageKeys.session)) {
   if (!sessionId) return;
 
   try {
-    const response = await apiFetch(`/api/sessions/${encodeURIComponent(sessionId)}`);
+    const response = await apiFetch(workspaceApi(`/sessions/${encodeURIComponent(sessionId)}`));
     if (response.status === 404) {
-      localStorage.removeItem('pachat.sessionId');
+      localStorage.removeItem(sessionStorageKeys.session);
       return;
     }
     if (!response.ok) throw new Error('Could not restore chat history');
 
     const session = await response.json();
     state.sessionId = session.id;
-    state.guidedMode = localStorage.getItem('pachat.guidedSessionId') === session.id;
+    state.guidedMode = localStorage.getItem(sessionStorageKeys.guidedSession) === session.id;
     state.availableDocuments = session.documents || [];
     state.documentIds = state.availableDocuments.map((file) => file.id);
     updateChatDocumentStatus();
@@ -586,7 +697,7 @@ async function loadChatHistory() {
   historyList.replaceChildren();
 
   try {
-    const response = await apiFetch('/api/sessions');
+    const response = await apiFetch(workspaceApi('/sessions'));
     const result = await responseJson(response);
     status.textContent = result.sessions.length ? '' : 'No conversations yet.';
 
@@ -612,15 +723,15 @@ async function loadChatHistory() {
 }
 
 async function openSavedSession(sessionId) {
-  localStorage.setItem('pachat.sessionId', sessionId);
+  localStorage.setItem(sessionStorageKeys.session, sessionId);
   chatHistoryDialog.close();
-  if (window.location.pathname.startsWith('/chat')) {
+  if (window.location.pathname.startsWith(isPetWorkspace && !isPetHost ? '/pet/chat' : '/chat')) {
     resetConversation(false);
     await restoreSession(sessionId);
     promptInput.focus();
     return;
   }
-  window.location.assign('/chat/');
+  window.location.assign(isPetWorkspace ? petChatPath : '/chat/');
 }
 
 async function sendPrompt(event) {
@@ -648,7 +759,7 @@ async function sendPrompt(event) {
   let assistantMessageId = null;
 
   try {
-    const response = await apiFetch('/api/chat', {
+    const response = await apiFetch(workspaceApi('/chat'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -693,8 +804,8 @@ async function sendPrompt(event) {
 
         if (parsed.session_id) {
           state.sessionId = parsed.session_id;
-          localStorage.setItem('pachat.sessionId', state.sessionId);
-          if (state.guidedMode) localStorage.setItem('pachat.guidedSessionId', state.sessionId);
+          localStorage.setItem(sessionStorageKeys.session, state.sessionId);
+          if (state.guidedMode) localStorage.setItem(sessionStorageKeys.guidedSession, state.sessionId);
         }
         if (parsed.error) throw new Error(parsed.error);
         if (parsed.message_id) assistantMessageId = parsed.message_id;
@@ -744,7 +855,7 @@ async function uploadDocuments(files) {
   uploadResultsDetails.open = false;
 
   try {
-    const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
+    const response = await apiFetch(workspaceApi('/uploads'), { method: 'POST', body: formData });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || 'Upload failed');
 
@@ -798,7 +909,7 @@ async function uploadGuidedDocuments() {
   status.textContent = `Scanning and saving ${files.length} file(s)…`;
   results.replaceChildren();
   try {
-    const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
+    const response = await apiFetch(workspaceApi('/uploads'), { method: 'POST', body: formData });
     const result = await responseJson(response);
     for (const file of result.uploaded) {
       if (!state.availableDocuments.some((availableFile) => availableFile.id === file.id)) {
@@ -846,14 +957,14 @@ function updateGuidedChoices() {
 }
 
 function beginGuidedConversation(issue, denial = null) {
-  localStorage.removeItem('pachat.sessionId');
-  localStorage.removeItem('pachat.guidedSessionId');
+  localStorage.removeItem(sessionStorageKeys.session);
+  localStorage.removeItem(sessionStorageKeys.guidedSession);
   state.guidedSessionId = null;
   state.guidedComplete = false;
   state.guidedMode = true;
-  localStorage.setItem('pachat.guidedIssue', issue);
-  if (denial) localStorage.setItem('pachat.guidedDenial', denial);
-  else localStorage.removeItem('pachat.guidedDenial');
+  localStorage.setItem(sessionStorageKeys.guidedIssue, issue);
+  if (denial) localStorage.setItem(sessionStorageKeys.guidedDenial, denial);
+  else localStorage.removeItem(sessionStorageKeys.guidedDenial);
   showGuidedConversation(issue, denial);
   renderGuidedTurn('user', formatGuidedIntro(issue, denial));
   requestGuidedTurn('Please help me work through this issue.', true);
@@ -907,7 +1018,7 @@ async function uploadGuidedFollowupDocuments() {
   status.textContent = `Scanning and saving ${files.length} file(s)…`;
   results.replaceChildren();
   try {
-    const response = await apiFetch('/api/uploads', { method: 'POST', body: formData });
+    const response = await apiFetch(workspaceApi('/uploads'), { method: 'POST', body: formData });
     const result = await responseJson(response);
     for (const file of result.uploaded) {
       if (!state.availableDocuments.some((availableFile) => availableFile.id === file.id)) {
@@ -940,10 +1051,10 @@ async function uploadGuidedFollowupDocuments() {
 
 function startOverGuided() {
   if (state.guidedBusy || state.guidedUploadPending) return;
-  localStorage.removeItem('pachat.sessionId');
-  localStorage.removeItem('pachat.guidedSessionId');
-  localStorage.removeItem('pachat.guidedIssue');
-  localStorage.removeItem('pachat.guidedDenial');
+  localStorage.removeItem(sessionStorageKeys.session);
+  localStorage.removeItem(sessionStorageKeys.guidedSession);
+  localStorage.removeItem(sessionStorageKeys.guidedIssue);
+  localStorage.removeItem(sessionStorageKeys.guidedDenial);
   state.guidedSessionId = null;
   state.guidedIssue = null;
   state.guidedDenial = null;
@@ -959,9 +1070,9 @@ function startOverGuided() {
 
 function continueGuidedInChat() {
   if (!state.guidedSessionId || !state.guidedComplete) return;
-  localStorage.setItem('pachat.sessionId', state.guidedSessionId);
-  localStorage.setItem('pachat.guidedSessionId', state.guidedSessionId);
-  window.location.assign('/chat/');
+  localStorage.setItem(sessionStorageKeys.session, state.guidedSessionId);
+  localStorage.setItem(sessionStorageKeys.guidedSession, state.guidedSessionId);
+  window.location.assign(isPetWorkspace ? petChatPath : '/chat/');
 }
 
 async function loadManagedFiles() {
@@ -970,7 +1081,7 @@ async function loadManagedFiles() {
   managedFiles.replaceChildren();
   deleteAllFilesButton.hidden = true;
   try {
-    const response = await apiFetch('/api/files');
+    const response = await apiFetch(workspaceApi('/files'));
     const files = await responseJson(response);
     state.availableDocuments = files;
     deleteAllFilesButton.hidden = files.length === 0;
@@ -1004,7 +1115,7 @@ async function loadManagedFiles() {
       const actions = document.createElement('div');
       actions.className = 'file-actions';
       const viewLink = document.createElement('a');
-      viewLink.href = `/api/files/${encodeURIComponent(file.id)}`;
+      viewLink.href = workspaceApi(`/files/${encodeURIComponent(file.id)}`);
       viewLink.target = '_blank';
       viewLink.rel = 'noopener';
       viewLink.textContent = 'View';
@@ -1030,7 +1141,7 @@ function formatFileSize(size) {
 async function deleteManagedFile(file) {
   if (!window.confirm(`Delete ${file.filename}? This cannot be undone.`)) return;
   try {
-    const response = await apiFetch(`/api/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' });
+    const response = await apiFetch(workspaceApi(`/files/${encodeURIComponent(file.id)}`), { method: 'DELETE' });
     await responseJson(response);
     state.documentIds = state.documentIds.filter((documentId) => documentId !== file.id);
     updateChatDocumentStatus();
@@ -1045,7 +1156,7 @@ async function deleteAllManagedFiles() {
   if (!fileCount || !window.confirm(`Delete all ${fileCount} files from your account? This cannot be undone.`)) return;
   deleteAllFilesButton.disabled = true;
   try {
-    const response = await apiFetch('/api/files', { method: 'DELETE' });
+    const response = await apiFetch(workspaceApi('/files'), { method: 'DELETE' });
     await responseJson(response);
     state.documentIds = [];
     updateChatDocumentStatus();

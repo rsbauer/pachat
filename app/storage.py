@@ -4,6 +4,7 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from database import get_db_connection
+from workspaces import Workspace
 
 
 class SessionNotFoundError(Exception):
@@ -14,22 +15,32 @@ class DocumentNotFoundError(Exception):
     pass
 
 
+def _storage_tables(workspace: Workspace) -> tuple[str, str, str, str]:
+    if workspace == "people":
+        return "chat_sessions", "chat_messages", "uploaded_documents", "chat_session_documents"
+    if workspace == "pets":
+        return "pet_chat_sessions", "pet_chat_messages", "pet_uploaded_documents", "pet_chat_session_documents"
+    raise ValueError("Invalid workspace")
+
+
 def prepare_chat(
     user_id: UUID,
     session_id: UUID | None,
     user_message: str,
     model_name: str,
     document_ids: list[UUID] | None = None,
+    workspace: Workspace = "people",
 ) -> tuple[UUID, list[dict[str, str]]]:
     document_ids = list(dict.fromkeys(document_ids or []))
+    sessions_table, messages_table, documents_table, attachments_table = _storage_tables(workspace)
 
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             if session_id is None:
                 session_id = uuid4()
                 cursor.execute(
-                    """
-                    INSERT INTO chat_sessions (id, user_id, title, model_name)
+                    f"""
+                    INSERT INTO {sessions_table} (id, user_id, title, model_name)
                     VALUES (%s, %s, %s, %s)
                     """,
                     (session_id, user_id, user_message[:80], model_name),
@@ -37,7 +48,7 @@ def prepare_chat(
                 messages: list[dict[str, str]] = []
             else:
                 cursor.execute(
-                    "SELECT status FROM chat_sessions WHERE id = %s AND user_id = %s",
+                    f"SELECT status FROM {sessions_table} WHERE id = %s AND user_id = %s",
                     (session_id, user_id),
                 )
                 session = cursor.fetchone()
@@ -45,9 +56,9 @@ def prepare_chat(
                     raise SessionNotFoundError(str(session_id))
 
                 cursor.execute(
-                    """
+                    f"""
                     SELECT role, content
-                    FROM chat_messages
+                    FROM {messages_table}
                     WHERE session_id = %s
                     ORDER BY id
                     """,
@@ -60,28 +71,28 @@ def prepare_chat(
 
             for document_id in document_ids:
                 cursor.execute(
-                    "SELECT id FROM uploaded_documents WHERE id = %s AND user_id = %s",
+                    f"SELECT id FROM {documents_table} WHERE id = %s AND user_id = %s",
                     (document_id, user_id),
                 )
                 if cursor.fetchone() is None:
                     raise DocumentNotFoundError(str(document_id))
 
-            cursor.execute("DELETE FROM chat_session_documents WHERE session_id = %s", (session_id,))
+            cursor.execute(f"DELETE FROM {attachments_table} WHERE session_id = %s", (session_id,))
             for document_id in document_ids:
                 cursor.execute(
-                    "INSERT INTO chat_session_documents (session_id, document_id) VALUES (%s, %s)",
+                    f"INSERT INTO {attachments_table} (session_id, document_id) VALUES (%s, %s)",
                     (session_id, document_id),
                 )
 
             cursor.execute(
-                """
-                INSERT INTO chat_messages (session_id, role, content, model_name)
+                f"""
+                INSERT INTO {messages_table} (session_id, role, content, model_name)
                 VALUES (%s, 'user', %s, %s)
                 """,
                 (session_id, user_message, model_name),
             )
             cursor.execute(
-                "UPDATE chat_sessions SET updated_at = NOW() WHERE id = %s",
+                f"UPDATE {sessions_table} SET updated_at = NOW() WHERE id = %s",
                 (session_id,),
             )
 
@@ -89,13 +100,20 @@ def prepare_chat(
     return session_id, messages
 
 
-def save_assistant_message(user_id: UUID, session_id: UUID, content: str, model_name: str) -> int | None:
+def save_assistant_message(
+    user_id: UUID,
+    session_id: UUID,
+    content: str,
+    model_name: str,
+    workspace: Workspace = "people",
+) -> int | None:
+    sessions_table, messages_table, _documents_table, _attachments_table = _storage_tables(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
-                INSERT INTO chat_messages (session_id, role, content, model_name)
-                SELECT id, 'assistant', %s, %s FROM chat_sessions
+                f"""
+                INSERT INTO {messages_table} (session_id, role, content, model_name)
+                SELECT id, 'assistant', %s, %s FROM {sessions_table}
                 WHERE id = %s AND user_id = %s
                 RETURNING id
                 """,
@@ -104,7 +122,7 @@ def save_assistant_message(user_id: UUID, session_id: UUID, content: str, model_
             row = cursor.fetchone()
             if row is not None:
                 cursor.execute(
-                    "UPDATE chat_sessions SET updated_at = NOW() WHERE id = %s AND user_id = %s",
+                    f"UPDATE {sessions_table} SET updated_at = NOW() WHERE id = %s AND user_id = %s",
                     (session_id, user_id),
                 )
                 return row[0]
@@ -116,14 +134,16 @@ def set_message_feedback(
     session_id: UUID,
     message_id: int,
     rating: Literal["up", "down"],
+    workspace: Workspace = "people",
 ) -> bool:
+    sessions_table, messages_table, _documents_table, _attachments_table = _storage_tables(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
-                UPDATE chat_messages AS messages
+                f"""
+                UPDATE {messages_table} AS messages
                 SET feedback = %s
-                FROM chat_sessions AS sessions
+                FROM {sessions_table} AS sessions
                 WHERE messages.id = %s
                     AND messages.session_id = %s
                     AND messages.role = 'assistant'
@@ -137,13 +157,14 @@ def set_message_feedback(
             return cursor.fetchone() is not None
 
 
-def get_session(user_id: UUID, session_id: UUID) -> dict | None:
+def get_session(user_id: UUID, session_id: UUID, workspace: Workspace = "people") -> dict | None:
+    sessions_table, messages_table, documents_table, attachments_table = _storage_tables(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
+                f"""
                 SELECT title, model_name, created_at, updated_at
-                FROM chat_sessions
+                FROM {sessions_table}
                 WHERE id = %s AND user_id = %s AND status = 'active'
                 """,
                 (session_id, user_id),
@@ -153,9 +174,9 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
                 return None
 
             cursor.execute(
-                """
+                f"""
                 SELECT id, role, content, created_at, feedback
-                FROM chat_messages
+                FROM {messages_table}
                 WHERE session_id = %s
                 ORDER BY id
                 """,
@@ -172,10 +193,10 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
                 for message_id, role, content, created_at, feedback in cursor.fetchall()
             ]
             cursor.execute(
-                """
+                f"""
                 SELECT documents.id, documents.original_name
-                FROM chat_session_documents AS attachments
-                JOIN uploaded_documents AS documents ON documents.id = attachments.document_id
+                FROM {attachments_table} AS attachments
+                JOIN {documents_table} AS documents ON documents.id = attachments.document_id
                 WHERE attachments.session_id = %s AND documents.user_id = %s
                 ORDER BY attachments.created_at, documents.original_name
                 """,
@@ -192,19 +213,21 @@ def get_session(user_id: UUID, session_id: UUID) -> dict | None:
         "model_name": session[1],
         "created_at": session[2],
         "updated_at": session[3],
+        "workspace": workspace,
         "messages": messages,
         "documents": documents,
     }
 
 
-def list_user_sessions(user_id: UUID) -> list[dict]:
+def list_user_sessions(user_id: UUID, workspace: Workspace = "people") -> list[dict]:
+    sessions_table, messages_table, _documents_table, _attachments_table = _storage_tables(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
+                f"""
                 SELECT id, title, created_at, updated_at, status,
-                    (SELECT COUNT(*) FROM chat_messages WHERE session_id = chat_sessions.id)
-                FROM chat_sessions
+                    (SELECT COUNT(*) FROM {messages_table} WHERE session_id = {sessions_table}.id)
+                FROM {sessions_table}
                 WHERE user_id = %s AND status = 'active'
                 ORDER BY updated_at DESC
                 """,
@@ -220,6 +243,7 @@ def list_user_sessions(user_id: UUID) -> list[dict]:
             "updated_at": row[3],
             "status": row[4],
             "message_count": row[5],
+            "workspace": workspace,
         }
         for row in sessions
     ]

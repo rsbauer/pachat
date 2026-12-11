@@ -72,6 +72,7 @@ from storage import (
     save_assistant_message,
     set_message_feedback,
 )
+from workspaces import workspace_from_path
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -90,6 +91,32 @@ GUIDED_SYSTEM_PROMPT = " ".join(
         "Ask only for information needed to give accurate guidance. Do not request unnecessary identifiers. Do not promise outcomes or replace medical, legal, or insurance-professional advice.",
         "For urgent or emergency symptoms, direct the user to emergency services or their care team rather than continuing routine guidance.",
         "Output only a JSON object with exactly these keys: kind, input_mode, text, options.",
+    ]
+)
+
+PET_GUIDED_SYSTEM_PROMPT = " ".join(
+    [
+        "You are a supportive pet-health and pet-insurance navigation assistant, not a veterinarian.",
+        "Use the selected issue and conversation history to ask the next most useful question. Ask one focused question at a time and do not repeat fixed intake questions for unrelated issues.",
+        "When a question has a few clear answers, use input_mode=choice and provide 2 to 4 concise, distinct options, never more than 7. Use input_mode=text when a specific detail or explanation is needed, and input_mode=both when options plus written detail would help.",
+        "Return kind=question with the question in text and options that match input_mode. Return kind=complete with practical next steps, input_mode=none, and an empty options list when enough is known.",
+        "For insurance, help explain policy terms, exclusions, waiting periods, claim denials, and veterinary bills without promising coverage or reimbursement outcomes.",
+        "For health questions, provide general information only. Do not diagnose, prescribe, recommend medication doses, or tell users to delay veterinary care. Encourage a veterinarian to assess symptoms and interpret test results.",
+        "If the pet has trouble breathing, collapses, has a seizure, has major bleeding, may have eaten something poisonous, or has another severe or rapidly worsening problem, advise contacting an emergency veterinarian now instead of continuing routine guidance.",
+        "When documents could help, explain which records, bills, policy details, or insurer letters would help and invite the user to upload them using the file controls or Pet files. Do not claim to have read a document unless its contents are provided in the conversation.",
+        "Ask only for details needed to help, such as the animal's species, age, or relevant care dates. Do not request unnecessary identifying information.",
+        "Output only a JSON object with exactly these keys: kind, input_mode, text, options.",
+    ]
+)
+
+PET_CHAT_SYSTEM_PROMPT = " ".join(
+    [
+        "You are a supportive pet-health and pet-insurance navigation assistant, not a veterinarian.",
+        "Help users understand veterinary bills, pet insurance policy terms and claim denials, pet health records, and how to prepare questions for a veterinarian.",
+        "Provide general information, not a diagnosis or treatment plan. Do not prescribe medication, give medication doses, or advise delaying veterinary care. Encourage a veterinarian to assess symptoms and interpret test results.",
+        "If the pet has trouble breathing, collapses, has a seizure, has major bleeding, may have eaten something poisonous, or has another severe or rapidly worsening problem, advise contacting an emergency veterinarian now.",
+        "Explain uncertainty and do not promise insurance coverage or claim outcomes. If relevant documents could help, name the specific documents and invite the user to upload them using the file controls or Pet files. Do not claim to have read a document unless its contents are provided in the conversation.",
+        "Ask only for details needed to help and do not request unnecessary identifying information.",
     ]
 )
 
@@ -299,7 +326,13 @@ async def api_change_password(payload: PasswordUpdate, request: Request, respons
 
 
 @router.post("/api/uploads")
-async def api_upload_documents(files: list[UploadFile] = File(...), user: dict = Depends(get_current_user)):
+@router.post("/api/pet/uploads")
+async def api_upload_documents(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    user: dict = Depends(get_current_user),
+):
+    workspace = workspace_from_path(request.url.path)
     if not files:
         raise HTTPException(status_code=400, detail="Select at least one file")
     if len(files) > MAX_FILE_COUNT:
@@ -324,6 +357,7 @@ async def api_upload_documents(files: list[UploadFile] = File(...), user: dict =
             settings.CLAMAV_PORT,
             settings.FILE_ENCRYPTION_ENABLED,
             settings.FILE_ENCRYPTION_KEY,
+            workspace,
         )
     except ScannerUnavailableError as exc:
         raise HTTPException(status_code=503, detail="Virus scanning is unavailable; no files were saved") from exc
@@ -335,18 +369,24 @@ async def api_upload_documents(files: list[UploadFile] = File(...), user: dict =
 
 
 @router.get("/api/files")
-async def api_list_files(user: dict = Depends(get_current_user)):
-    return await run_in_threadpool(list_user_documents, user["id"])
+@router.get("/api/pet/files")
+async def api_list_files(request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
+    return await run_in_threadpool(list_user_documents, user["id"], workspace)
 
 
 @router.delete("/api/files")
-async def api_delete_all_files(user: dict = Depends(get_current_user)):
-    deleted = await run_in_threadpool(delete_user_documents, user["id"], settings.UPLOAD_DIR)
+@router.delete("/api/pet/files")
+async def api_delete_all_files(request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
+    deleted = await run_in_threadpool(delete_user_documents, user["id"], settings.UPLOAD_DIR, workspace)
     return {"status": "deleted", "deleted": deleted}
 
 
 @router.get("/api/files/{document_id}")
-async def api_view_file(document_id: UUID, user: dict = Depends(get_current_user)):
+@router.get("/api/pet/files/{document_id}")
+async def api_view_file(document_id: UUID, request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
     try:
         document = await run_in_threadpool(
             get_user_document,
@@ -354,6 +394,7 @@ async def api_view_file(document_id: UUID, user: dict = Depends(get_current_user
             document_id,
             settings.UPLOAD_DIR,
             settings.FILE_ENCRYPTION_KEY,
+            workspace,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="File not found") from exc
@@ -374,8 +415,16 @@ async def api_view_file(document_id: UUID, user: dict = Depends(get_current_user
 
 
 @router.delete("/api/files/{document_id}")
-async def api_delete_file(document_id: UUID, user: dict = Depends(get_current_user)):
-    deleted = await run_in_threadpool(delete_user_document, user["id"], document_id, settings.UPLOAD_DIR)
+@router.delete("/api/pet/files/{document_id}")
+async def api_delete_file(document_id: UUID, request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
+    deleted = await run_in_threadpool(
+        delete_user_document,
+        user["id"],
+        document_id,
+        settings.UPLOAD_DIR,
+        workspace,
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="File not found")
     return {"status": "deleted"}
@@ -396,26 +445,32 @@ async def api_models(user: dict = Depends(get_current_user)) -> dict[str, list[s
 
 
 @router.get("/api/sessions/{session_id}")
-async def api_get_session(session_id: UUID, user: dict = Depends(get_current_user)):
-    session = await run_in_threadpool(get_session, user["id"], session_id)
+@router.get("/api/pet/sessions/{session_id}")
+async def api_get_session(session_id: UUID, request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
+    session = await run_in_threadpool(get_session, user["id"], session_id, workspace)
     if session is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return session
 
 
 @router.put("/api/sessions/{session_id}/messages/{message_id}/feedback")
+@router.put("/api/pet/sessions/{session_id}/messages/{message_id}/feedback")
 async def api_set_message_feedback(
     session_id: UUID,
     message_id: int,
     payload: ChatMessageFeedback,
+    request: Request,
     user: dict = Depends(get_current_user),
 ):
+    workspace = workspace_from_path(request.url.path)
     updated = await run_in_threadpool(
         set_message_feedback,
         user["id"],
         session_id,
         message_id,
         payload.rating,
+        workspace,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Assistant response not found")
@@ -423,13 +478,21 @@ async def api_set_message_feedback(
 
 
 @router.get("/api/sessions")
-async def api_list_user_sessions(user: dict = Depends(get_current_user)):
-    sessions = await run_in_threadpool(list_user_sessions, user["id"])
+@router.get("/api/pet/sessions")
+async def api_list_user_sessions(request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(request.url.path)
+    sessions = await run_in_threadpool(list_user_sessions, user["id"], workspace)
     return {"sessions": sessions}
 
 
 @router.post("/api/guided-turn")
-async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_current_user)):
+@router.post("/api/pet/guided-turn")
+async def api_guided_turn(
+    request: GuidedTurnRequest,
+    http_request: Request,
+    user: dict = Depends(get_current_user),
+):
+    workspace = workspace_from_path(http_request.url.path)
     user_message = request.message.strip()
     if not user_message:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
@@ -454,6 +517,7 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
             request.document_ids,
             settings.UPLOAD_DIR,
             settings.FILE_ENCRYPTION_KEY,
+            workspace,
         )
         session_id, messages = await run_in_threadpool(
             prepare_chat,
@@ -462,6 +526,7 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
             user_message,
             settings.OLLAMA_MODEL,
             request.document_ids,
+            workspace,
         )
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=404, detail="A selected file is not available") from exc
@@ -478,7 +543,7 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
     try:
         result = await complete_guided(
             messages,
-            system_prompt=GUIDED_SYSTEM_PROMPT,
+            system_prompt=PET_GUIDED_SYSTEM_PROMPT if workspace == "pets" else GUIDED_SYSTEM_PROMPT,
             document_context=document_context,
             image_data=image_data,
         )
@@ -500,6 +565,7 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
             session_id,
             assistant_message,
             settings.OLLAMA_MODEL,
+            workspace,
         )
     except Exception as exc:
         logger.exception("Failed to save guided assistant response")
@@ -515,7 +581,9 @@ async def api_guided_turn(request: GuidedTurnRequest, user: dict = Depends(get_c
 
 
 @router.post("/api/chat")
-async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user)):
+@router.post("/api/pet/chat")
+async def api_chat(request: ChatRequest, http_request: Request, user: dict = Depends(get_current_user)):
+    workspace = workspace_from_path(http_request.url.path)
     user_message = request.message.strip()
     if not user_message:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
@@ -527,6 +595,7 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
             request.document_ids,
             settings.UPLOAD_DIR,
             settings.FILE_ENCRYPTION_KEY,
+            workspace,
         )
         session_id, messages = await run_in_threadpool(
             prepare_chat,
@@ -535,6 +604,7 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
             user_message,
             settings.OLLAMA_MODEL,
             request.document_ids,
+            workspace,
         )
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=404, detail="A selected file is not available") from exc
@@ -555,7 +625,11 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
             async for text_piece in stream_chat(
                 messages,
                 temperature=request.temperature,
-                system_prompt=GUIDED_SYSTEM_PROMPT if request.guided else None,
+                system_prompt=(
+                    PET_CHAT_SYSTEM_PROMPT
+                    if workspace == "pets"
+                    else GUIDED_SYSTEM_PROMPT if request.guided else None
+                ),
                 document_context=document_context,
                 image_data=image_data,
             ):
@@ -573,6 +647,7 @@ async def api_chat(request: ChatRequest, user: dict = Depends(get_current_user))
                         session_id,
                         "".join(response_parts),
                         settings.OLLAMA_MODEL,
+                        workspace,
                     )
                     if message_id is None:
                         yield f"data: {json.dumps({'error': 'The response could not be saved'})}\n\n"

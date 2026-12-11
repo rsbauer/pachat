@@ -66,9 +66,27 @@ class DocumentExtractionTests(unittest.TestCase):
         ) as get_document:
             context, images = build_document_context(user_id, [document_id], "/unused", "unused-key")
 
-        get_document.assert_called_once_with(user_id, document_id, "/unused", "unused-key")
+        get_document.assert_called_once_with(user_id, document_id, "/unused", "unused-key", "people")
         self.assertIn("Patient note", context)
         self.assertEqual(images, [])
+
+    def test_build_context_loads_pet_files_in_the_pet_workspace(self):
+        user_id = uuid4()
+        document_id = uuid4()
+        with patch(
+            "document_context.get_user_document",
+            return_value={"filename": "vet-note.txt", "mime_type": "text/plain", "content": b"Pet note"},
+        ) as get_document:
+            context, _images = build_document_context(
+                user_id,
+                [document_id],
+                "/unused",
+                "unused-key",
+                "pets",
+            )
+
+        get_document.assert_called_once_with(user_id, document_id, "/unused", "unused-key", "pets")
+        self.assertIn("Pet note", context)
 
     def test_build_context_loads_more_than_five_selected_files(self):
         user_id = uuid4()

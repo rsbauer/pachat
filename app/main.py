@@ -52,8 +52,20 @@ async def advocates_index() -> FileResponse:
 
 
 @app.get("/pet/")
+@app.get("/pet/chat/")
 async def pet_index() -> FileResponse:
+    return FileResponse(base_dir / "templates" / "index.html")
+
+
+@app.get("/pet/vet-resources/")
+@app.get("/vet-resources/")
+async def pet_vet_resources() -> FileResponse:
     return FileResponse(base_dir / "templates" / "pet.html")
+
+
+@app.get("/pet/landing/")
+async def pet_landing() -> FileResponse:
+    return FileResponse(base_dir / "templates" / "pet-landing.html")
 
 
 @app.get("/admin/")

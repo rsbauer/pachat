@@ -99,7 +99,7 @@ class FileEncryptionTests(unittest.TestCase):
             user_dir.mkdir()
             document_path = user_dir / "document.txt"
             document_path.write_bytes(original)
-            cursor = FakeCursor(rows=[(document_id, user_id, document_path.name)])
+            cursor = FakeCursor(rows=[(document_id, user_id, document_path.name, "people")])
 
             with patch("intake.get_db_connection", return_value=FakeConnection(cursor)):
                 migrated = encrypt_existing_documents(upload_dir, self.key)
@@ -111,6 +111,25 @@ class FileEncryptionTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(document_path.stat().st_mode), 0o600)
             self.assertTrue(any("is_encrypted = TRUE" in query for query, _params in cursor.statements))
 
+    def test_pet_plaintext_file_migration_uses_pet_directory_and_table(self):
+        user_id = uuid4()
+        document_id = uuid4()
+        original = b"private pet document"
+        with TemporaryDirectory() as upload_dir:
+            pet_dir = Path(upload_dir) / str(user_id) / "pets"
+            pet_dir.mkdir(parents=True)
+            document_path = pet_dir / "vet-note.txt"
+            document_path.write_bytes(original)
+            cursor = FakeCursor(rows=[(document_id, user_id, document_path.name, "pets")])
+
+            with patch("intake.get_db_connection", return_value=FakeConnection(cursor)):
+                migrated = encrypt_existing_documents(upload_dir, self.key)
+
+            encrypted = document_path.read_bytes()
+            self.assertEqual(migrated, 1)
+            self.assertEqual(self.cipher.decrypt(encrypted), original)
+            self.assertIn("UPDATE pet_uploaded_documents", cursor.statements[1][0])
+
     def test_interrupted_migration_can_resume_without_double_encryption(self):
         user_id = uuid4()
         document_id = uuid4()
@@ -120,7 +139,7 @@ class FileEncryptionTests(unittest.TestCase):
             user_dir.mkdir()
             document_path = user_dir / "document.txt"
             document_path.write_bytes(original)
-            row = (document_id, user_id, document_path.name)
+            row = (document_id, user_id, document_path.name, "people")
             failing_cursor = FakeCursor(rows=[row], fail_update=True)
 
             with patch("intake.get_db_connection", return_value=FakeConnection(failing_cursor)):
@@ -180,6 +199,24 @@ class FileEncryptionTests(unittest.TestCase):
             )
             self.assertIn("RETURNING stored_name", cursor.statements[0][0])
 
+    def test_pet_bulk_delete_leaves_people_files_untouched(self):
+        user_id = uuid4()
+        cursor = FakeCursor(rows=[("pet-note.txt",)])
+        with TemporaryDirectory() as upload_dir:
+            people_dir = Path(upload_dir) / str(user_id)
+            pet_dir = people_dir / "pets"
+            pet_dir.mkdir(parents=True)
+            (people_dir / "health-note.txt").write_text("people file")
+            (pet_dir / "pet-note.txt").write_text("pet file")
+
+            with patch("intake.get_db_connection", return_value=FakeConnection(cursor)):
+                deleted = delete_user_documents(user_id, upload_dir, "pets")
+
+            self.assertEqual(deleted, 1)
+            self.assertTrue((people_dir / "health-note.txt").exists())
+            self.assertFalse((pet_dir / "pet-note.txt").exists())
+            self.assertIn("DELETE FROM pet_uploaded_documents", cursor.statements[0][0])
+
     def test_new_upload_is_encrypted_before_it_is_written(self):
         user_id = uuid4()
         original = b"new patient upload"
@@ -205,6 +242,34 @@ class FileEncryptionTests(unittest.TestCase):
             self.assertNotEqual(encrypted, original)
             self.assertEqual(self.cipher.decrypt(encrypted), original)
             self.assertEqual(stat.S_IMODE(stored_path.stat().st_mode), 0o600)
+
+    def test_pet_upload_uses_separate_directory_and_workspace(self):
+        user_id = uuid4()
+        cursor = FakeCursor()
+        with TemporaryDirectory() as upload_dir:
+            with (
+                patch("intake.scan_with_clamav", return_value=True),
+                patch("intake.get_db_connection", return_value=FakeConnection(cursor)),
+            ):
+                result = store_documents(
+                    [("vet-note.txt", b"pet care details")],
+                    user_id,
+                    upload_dir,
+                    "clamav",
+                    3310,
+                    False,
+                    "",
+                    "pets",
+                )
+
+            stored_name = f"{result['uploaded'][0]['id']}.txt"
+            self.assertTrue((Path(upload_dir) / str(user_id) / "pets" / stored_name).exists())
+            insert_query, _insert_params = next(
+                (query, params)
+                for query, params in cursor.statements
+                if "INSERT INTO pet_uploaded_documents" in query
+            )
+            self.assertIn("INSERT INTO pet_uploaded_documents", insert_query)
 
 
 if __name__ == "__main__":

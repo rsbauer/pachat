@@ -42,6 +42,8 @@ The web app is served on port `9105`. Open `http://<server>:9105` from a browser
 
 Chat sessions and messages are stored in PostgreSQL. The browser remembers the active session ID locally and reloads that session's history when the page is reopened. Starting a new chat creates a separate session. The **Chat history** control lists the signed-in user's active conversations; selecting one opens it so the user can continue chatting. The session-list and session-detail APIs only return chats owned by the signed-in account.
 
+The pet experience is available at `/pet/`; `pet.mendly.care` can point to the same app, so it does not need a second application container. The illustrated demo landing page is at `/pet/landing/`. Account sign-in is shared, but pet chats and files use separate `pet_*` database tables and a `pets/` upload subdirectory. The shared admin identifies pet records separately. Deployment only adds pet tables; it does not change the existing people tables. Rolling back to a version without pet support leaves pet data stored but hidden from that older frontend and admin, while the people experience continues to use its original tables. Redeploy the pet-enabled version to access that data again. Because accounts are shared, deleting an account from an older admin during rollback also deletes its pet records and upload directory; back up the database and uploads before deploying.
+
 Users can rate each saved chat response as helpful or not helpful. The current rating is stored with its assistant message and can be changed later; ratings are available for quality measurement alongside the owning chat session and user.
 
 Signed-in users can open **Human support** from the main navigation to complete an optional survey about human-advocate support levels, formats, and hypothetical prices. Users provide an email address only if they explicitly opt in to possible pilot follow-up; this does not change their account. The separate `/advocates/` page accepts advocate interest, availability, experience, and rate information without requiring sign-in. These forms collect research interest only: human support is not available for booking or purchase. Email addresses are stored for admin review but are not verified, and the app does not send emails.
@@ -118,7 +120,7 @@ docker compose up -d
 
 The database data is stored in the named `postgres_data` volume. **Do not run `docker compose down -v` unless you intend to permanently delete that database volume and its data.** The SQL initialization script runs when PostgreSQL creates a new data directory; editing it does not automatically rerun it against an existing volume.
 
-The app applies its account/session, chat ownership, human-support survey, and advocate application schema updates at startup. Existing records are not deleted; legacy ownerless sessions cannot be opened through the authenticated API.
+The app applies its account/session, chat ownership, pet-workspace, human-support survey, and advocate application schema updates at startup. Existing records are not deleted; legacy ownerless sessions cannot be opened through the authenticated API.
 
 ## Troubleshooting
 

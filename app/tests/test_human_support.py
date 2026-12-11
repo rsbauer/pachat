@@ -206,8 +206,15 @@ class HumanSupportRouteTests(unittest.TestCase):
         self.assertIn('id="advocate-form"', client.get("/advocates/").text)
         pet_page = client.get("/pet/")
         self.assertEqual(pet_page.status_code, 200)
-        self.assertIn("Mendly for pets is in the works", pet_page.text)
-        self.assertIn("It won’t diagnose or replace a veterinarian", pet_page.text)
+        self.assertIn('id="app-shell"', pet_page.text)
+        self.assertIn('src="/static/app.js"', pet_page.text)
+        vet_resources = client.get("/pet/vet-resources/")
+        self.assertEqual(vet_resources.status_code, 200)
+        self.assertIn("Trusted veterinary resources are on their way", vet_resources.text)
+        pet_landing = client.get("/pet/landing/")
+        self.assertEqual(pet_landing.status_code, 200)
+        self.assertIn("A new kind of care companion", pet_landing.text)
+        self.assertIn("pet-hero-art", pet_landing.text)
         self.assertIn("Human support interest", client.get("/admin/human-support/").text)
 
     def test_survey_upsert_clears_contact_details_without_consent(self):

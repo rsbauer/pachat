@@ -141,7 +141,7 @@ function renderUserDetail(detail) {
     openButton.setAttribute('aria-expanded', 'false');
     openButton.append(
       makeElement('span', 'chat-title', session.title),
-      makeElement('span', 'chat-meta', `${session.message_count} messages · updated ${formatDate(session.updated_at)}`),
+      makeElement('span', 'chat-meta', `${session.workspace === 'pets' ? 'Pet' : 'People'} workspace · ${session.message_count} messages · updated ${formatDate(session.updated_at)}`),
       makeElement('span', 'chat-meta', `👍 ${session.thumbs_up_count} · 👎 ${session.thumbs_down_count}`),
     );
     openButton.addEventListener('click', () => toggleChat(session, row, openButton));
@@ -168,7 +168,7 @@ function renderUserDetail(detail) {
     const fileText = makeElement('div', 'file-description');
     fileText.append(
       makeElement('span', 'file-name', file.filename),
-      makeElement('span', 'file-meta', `${formatBytes(file.size_bytes)} | ${file.mime_type} | ${file.is_encrypted ? 'Encrypted at rest' : 'Not encrypted'}`),
+      makeElement('span', 'file-meta', `${file.workspace === 'pets' ? 'Pet' : 'People'} workspace | ${formatBytes(file.size_bytes)} | ${file.mime_type} | ${file.is_encrypted ? 'Encrypted at rest' : 'Not encrypted'}`),
     );
     const deleteButton = makeElement('button', 'icon-action danger-text', 'Delete');
     deleteButton.type = 'button';
@@ -199,7 +199,7 @@ function renderChat(session, row, openButton) {
   const heading = makeElement('div', 'transcript-heading');
   const title = makeElement('div');
   title.append(
-    makeElement('p', 'eyebrow', `Chat history | ${session.status}`),
+    makeElement('p', 'eyebrow', `${session.workspace === 'pets' ? 'Pet' : 'People'} chat history | ${session.status}`),
     makeElement('h3', '', session.title),
   );
   const closeButton = makeElement('button', 'quiet-button', 'Close history');

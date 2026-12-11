@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from auth import get_current_user
-from admin import delete_user, get_chat_session, get_user_detail, list_users
+from admin import delete_document, delete_user, get_chat_session, get_user_detail, list_users
 from routes import router
 
 test_app = FastAPI()
@@ -88,7 +88,7 @@ class AdminTests(unittest.TestCase):
         cursor = FakeCursor(
             fetchone_values=[(user_id, "person", "Person", "user", None)],
             fetchall_values=[
-                [(session_id, "Benefits", "model", None, None, "active", 4, 2, 1)],
+                [(session_id, "Benefits", "model", None, None, "active", "pets", 4, 2, 1)],
                 [],
             ],
         )
@@ -98,11 +98,12 @@ class AdminTests(unittest.TestCase):
 
         self.assertEqual(detail["sessions"][0]["thumbs_up_count"], 2)
         self.assertEqual(detail["sessions"][0]["thumbs_down_count"], 1)
+        self.assertEqual(detail["sessions"][0]["workspace"], "pets")
 
     def test_chat_transcript_includes_each_response_rating(self):
         session_id = uuid4()
         cursor = FakeCursor(
-            fetchone_values=[("Benefits", "model", None, None, "active")],
+            fetchone_values=[None, ("Benefits", "model", None, None, "active", "pets")],
             fetchall_values=[[
                 ("assistant", "Helpful answer", None, "up"),
                 ("assistant", "Unhelpful answer", None, "down"),
@@ -117,6 +118,7 @@ class AdminTests(unittest.TestCase):
             [message["feedback"] for message in detail["messages"]],
             ["up", "down", None],
         )
+        self.assertEqual(detail["workspace"], "pets")
 
     def test_user_deletion_removes_document_rows_account_and_files(self):
         user_id = uuid4()
@@ -125,6 +127,9 @@ class AdminTests(unittest.TestCase):
             user_dir = Path(upload_dir) / str(user_id)
             user_dir.mkdir()
             (user_dir / "encrypted-file.pdf").write_bytes(b"ciphertext")
+            pet_dir = user_dir / "pets"
+            pet_dir.mkdir()
+            (pet_dir / "vet-note.txt").write_bytes(b"pet document")
 
             with patch("admin.get_db_connection", return_value=FakeConnection(cursor)):
                 deleted = delete_user(user_id, upload_dir)
@@ -134,8 +139,21 @@ class AdminTests(unittest.TestCase):
 
         statements = [query for query, _params in cursor.statements]
         self.assertIn("DELETE FROM uploaded_documents WHERE user_id = %s", statements[1])
-        self.assertIn("DELETE FROM app_users", statements[2])
-        self.assertIn("RETURNING id", statements[2])
+        self.assertIn("DELETE FROM pet_uploaded_documents WHERE user_id = %s", statements[2])
+        self.assertIn("DELETE FROM app_users", statements[3])
+        self.assertIn("RETURNING id", statements[3])
+
+    def test_admin_document_deletion_uses_workspace_directory(self):
+        user_id = uuid4()
+        document_id = uuid4()
+        cursor = FakeCursor(fetchone_values=[None, (user_id, "vet-note.txt")])
+        with tempfile.TemporaryDirectory() as upload_dir:
+            pet_dir = Path(upload_dir) / str(user_id) / "pets"
+            pet_dir.mkdir(parents=True)
+            (pet_dir / "vet-note.txt").write_text("pet care details")
+            with patch("admin.get_db_connection", return_value=FakeConnection(cursor)):
+                self.assertTrue(delete_document(document_id, upload_dir))
+            self.assertFalse((pet_dir / "vet-note.txt").exists())
 
 
 if __name__ == "__main__":

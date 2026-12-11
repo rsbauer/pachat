@@ -55,6 +55,7 @@ class SessionDocumentTests(unittest.TestCase):
             sessions = list_user_sessions(user_id)
 
         query, params = cursor.statements[0]
+        self.assertIn("FROM chat_sessions", query)
         self.assertIn("WHERE user_id = %s AND status = 'active'", query)
         self.assertNotIn("content", query.lower())
         self.assertEqual(params, (user_id,))
@@ -78,6 +79,11 @@ class SessionDocumentTests(unittest.TestCase):
         self.assertEqual(messages, [{"role": "user", "content": "Review this file"}])
         ownership_check = next(query for query, _params in cursor.statements if "FROM uploaded_documents" in query)
         self.assertIn("user_id = %s", ownership_check)
+        self.assertIn("FROM uploaded_documents", ownership_check)
+        self.assertEqual(
+            next(params for query, params in cursor.statements if "FROM uploaded_documents" in query),
+            (document_id, user_id),
+        )
         attachment = next(
             (query, params)
             for query, params in cursor.statements
@@ -91,6 +97,21 @@ class SessionDocumentTests(unittest.TestCase):
             with self.assertRaises(DocumentNotFoundError):
                 prepare_chat(uuid4(), None, "Review this file", "model", [uuid4()])
 
+        self.assertFalse(any(query.startswith("INSERT INTO chat_session_documents") for query, _params in cursor.statements))
+
+    def test_prepare_chat_rejects_a_document_from_another_workspace(self):
+        user_id = uuid4()
+        session_id = uuid4()
+        document_id = uuid4()
+        cursor = FakeCursor(fetchone_values=[("active",), None], fetchall_values=[[]])
+        with patch("storage.get_db_connection", return_value=FakeConnection(cursor)):
+            with self.assertRaises(DocumentNotFoundError):
+                prepare_chat(user_id, session_id, "Review this file", "model", [document_id], "pets")
+
+        self.assertIn("FROM pet_chat_sessions", cursor.statements[0][0])
+        self.assertEqual(cursor.statements[0][1], (session_id, user_id))
+        self.assertIn("FROM pet_uploaded_documents", cursor.statements[2][0])
+        self.assertEqual(cursor.statements[2][1], (document_id, user_id))
         self.assertFalse(any(query.startswith("INSERT INTO chat_session_documents") for query, _params in cursor.statements))
 
     def test_session_restore_returns_attached_file_references(self):
@@ -107,6 +128,9 @@ class SessionDocumentTests(unittest.TestCase):
             session = get_session(user_id, session_id)
 
         self.assertEqual(session["documents"], [{"id": str(document_id), "filename": "note.txt"}])
+        self.assertEqual(session["workspace"], "people")
+        self.assertIn("JOIN uploaded_documents", cursor.statements[2][0])
+        self.assertEqual(cursor.statements[2][1], (session_id, user_id))
         self.assertEqual(
             session["messages"][0],
             {
@@ -117,6 +141,23 @@ class SessionDocumentTests(unittest.TestCase):
                 "feedback": "up",
             },
         )
+
+    def test_pet_session_restore_uses_pet_tables(self):
+        user_id = uuid4()
+        session_id = uuid4()
+        timestamp = datetime.now(timezone.utc)
+        cursor = FakeCursor(
+            fetchone_values=[("Vet bill", "model", timestamp, timestamp)],
+            fetchall_values=[[], []],
+        )
+
+        with patch("storage.get_db_connection", return_value=FakeConnection(cursor)):
+            session = get_session(user_id, session_id, "pets")
+
+        self.assertEqual(session["workspace"], "pets")
+        self.assertIn("FROM pet_chat_sessions", cursor.statements[0][0])
+        self.assertIn("FROM pet_chat_messages", cursor.statements[1][0])
+        self.assertIn("JOIN pet_uploaded_documents", cursor.statements[2][0])
 
     def test_feedback_update_only_targets_an_owned_assistant_message(self):
         user_id = uuid4()
@@ -129,6 +170,7 @@ class SessionDocumentTests(unittest.TestCase):
         query, params = cursor.statements[0]
         self.assertIn("messages.role = 'assistant'", query)
         self.assertIn("sessions.user_id = %s", query)
+        self.assertIn("FROM chat_sessions AS sessions", query)
         self.assertEqual(params, ("down", 12, session_id, user_id))
         self.assertTrue(updated)
 

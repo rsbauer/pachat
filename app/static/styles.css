@@ -13,6 +13,19 @@
   --focus: #a45b20;
 }
 
+body.pet-workspace {
+  --page: #fffaf1;
+  --surface: #fffdf8;
+  --sidebar: #fff3d9;
+  --ink: #293d37;
+  --muted: #68786d;
+  --line: #eadfc9;
+  --accent: #42785e;
+  --accent-hover: #315f49;
+  --accent-soft: #eef5e8;
+  --blue-soft: #f3f5e9;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -1108,6 +1121,15 @@ input:focus-visible {
   border: 1px solid #f1e4c9;
   border-radius: 26px;
   background: #fff3d9;
+}
+
+.pet-resource-hero {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pet-resource-hero .pet-hero-copy {
+  max-width: 720px;
 }
 
 .pet-hero-copy {

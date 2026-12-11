@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from cryptography.fernet import Fernet, InvalidToken
 
 from database import get_db_connection
+from workspaces import Workspace, user_upload_directory
 
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
 MAX_FILE_COUNT = 100
@@ -23,6 +24,14 @@ TEXT_EXTENSIONS = {".md", ".markdown", ".csv", ".tsv", ".log", ".json", ".xml", 
 
 class ScannerUnavailableError(Exception):
     pass
+
+
+def _documents_table(workspace: Workspace) -> str:
+    if workspace == "people":
+        return "uploaded_documents"
+    if workspace == "pets":
+        return "pet_uploaded_documents"
+    raise ValueError("Invalid workspace")
 
 
 def _file_cipher(key: str) -> Fernet:
@@ -38,20 +47,25 @@ def _file_cipher(key: str) -> Fernet:
 
 def encrypt_existing_documents(upload_dir: str, encryption_key: str) -> int:
     cipher = _file_cipher(encryption_key)
-    root = Path(upload_dir)
     migrated = 0
 
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT id, user_id, stored_name FROM uploaded_documents WHERE is_encrypted = FALSE"
+                """
+                SELECT id, user_id, stored_name, 'people' AS workspace
+                FROM uploaded_documents WHERE is_encrypted = FALSE
+                UNION ALL
+                SELECT id, user_id, stored_name, 'pets' AS workspace
+                FROM pet_uploaded_documents WHERE is_encrypted = FALSE
+                """
             )
             documents = cursor.fetchall()
 
-            for document_id, user_id, stored_name in documents:
+            for document_id, user_id, stored_name, workspace in documents:
                 if Path(stored_name).name != stored_name:
                     raise ValueError("Invalid stored document name")
-                path = root / str(user_id) / stored_name
+                path = user_upload_directory(upload_dir, user_id, workspace) / stored_name
                 content = path.read_bytes()
                 try:
                     cipher.decrypt(content)
@@ -75,8 +89,9 @@ def encrypt_existing_documents(upload_dir: str, encryption_key: str) -> int:
                         if temporary_path is not None:
                             temporary_path.unlink(missing_ok=True)
 
+                documents_table = _documents_table(workspace)
                 cursor.execute(
-                    "UPDATE uploaded_documents SET is_encrypted = TRUE WHERE id = %s AND user_id = %s",
+                    f"UPDATE {documents_table} SET is_encrypted = TRUE WHERE id = %s AND user_id = %s",
                     (document_id, user_id),
                 )
                 migrated += 1
@@ -196,6 +211,7 @@ def store_documents(
     scanner_port: int,
     encryption_enabled: bool,
     encryption_key: str,
+    workspace: Workspace = "people",
 ) -> dict:
     cipher = None
     if encryption_enabled:
@@ -213,7 +229,8 @@ def store_documents(
         return {"uploaded": [], "rejected": rejected}
 
     stored = []
-    user_dir = Path(upload_dir) / str(user_id)
+    documents_table = _documents_table(workspace)
+    user_dir = user_upload_directory(upload_dir, user_id, workspace)
     user_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(user_dir, 0o700)
     created_paths = []
@@ -239,12 +256,20 @@ def store_documents(
                         "text/plain" if Path(filename).suffix.lower() in TEXT_EXTENSIONS else "application/octet-stream"
                     )
                     cursor.execute(
-                        """
-                        INSERT INTO uploaded_documents
+                        f"""
+                        INSERT INTO {documents_table}
                             (id, user_id, original_name, stored_name, mime_type, size_bytes, is_encrypted)
                         VALUES (%s, %s, %s, %s, %s, %s, %s)
                         """,
-                        (document_id, user_id, filename, stored_name, mime_type, len(content), encryption_enabled),
+                        (
+                            document_id,
+                            user_id,
+                            filename,
+                            stored_name,
+                            mime_type,
+                            len(content),
+                            encryption_enabled,
+                        ),
                     )
                     stored.append({"id": str(document_id), "filename": filename, "size_bytes": len(content)})
     except Exception:
@@ -255,13 +280,15 @@ def store_documents(
     return {"uploaded": stored, "rejected": rejected}
 
 
-def list_user_documents(user_id: UUID) -> list[dict]:
+def list_user_documents(user_id: UUID, workspace: Workspace = "people") -> list[dict]:
+    documents_table = _documents_table(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
+                f"""
                 SELECT id, original_name, mime_type, size_bytes, created_at
-                FROM uploaded_documents WHERE user_id = %s ORDER BY created_at DESC
+                FROM {documents_table}
+                WHERE user_id = %s ORDER BY created_at DESC
                 """,
                 (user_id,),
             )
@@ -272,13 +299,21 @@ def list_user_documents(user_id: UUID) -> list[dict]:
     ]
 
 
-def get_user_document(user_id: UUID, document_id: UUID, upload_dir: str, encryption_key: str) -> dict | None:
+def get_user_document(
+    user_id: UUID,
+    document_id: UUID,
+    upload_dir: str,
+    encryption_key: str,
+    workspace: Workspace = "people",
+) -> dict | None:
+    documents_table = _documents_table(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                """
+                f"""
                 SELECT original_name, stored_name, mime_type, is_encrypted
-                FROM uploaded_documents WHERE id = %s AND user_id = %s
+                FROM {documents_table}
+                WHERE id = %s AND user_id = %s
                 """,
                 (document_id, user_id),
             )
@@ -289,17 +324,23 @@ def get_user_document(user_id: UUID, document_id: UUID, upload_dir: str, encrypt
     filename, stored_name, mime_type, is_encrypted = row
     if Path(stored_name).name != stored_name:
         raise ValueError("Invalid stored document name")
-    content = (Path(upload_dir) / str(user_id) / stored_name).read_bytes()
+    content = (user_upload_directory(upload_dir, user_id, workspace) / stored_name).read_bytes()
     if is_encrypted:
         content = decrypt_document(content, encryption_key)
     return {"filename": filename, "mime_type": mime_type, "content": content}
 
 
-def delete_user_document(user_id: UUID, document_id: UUID, upload_dir: str) -> bool:
+def delete_user_document(
+    user_id: UUID,
+    document_id: UUID,
+    upload_dir: str,
+    workspace: Workspace = "people",
+) -> bool:
+    documents_table = _documents_table(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                "SELECT stored_name FROM uploaded_documents WHERE id = %s AND user_id = %s",
+                f"SELECT stored_name FROM {documents_table} WHERE id = %s AND user_id = %s",
                 (document_id, user_id),
             )
             row = cursor.fetchone()
@@ -307,24 +348,25 @@ def delete_user_document(user_id: UUID, document_id: UUID, upload_dir: str) -> b
                 return False
             stored_name = row[0]
             cursor.execute(
-                "DELETE FROM uploaded_documents WHERE id = %s AND user_id = %s",
+                f"DELETE FROM {documents_table} WHERE id = %s AND user_id = %s",
                 (document_id, user_id),
             )
     if Path(stored_name).name == stored_name:
-        (Path(upload_dir) / str(user_id) / stored_name).unlink(missing_ok=True)
+        (user_upload_directory(upload_dir, user_id, workspace) / stored_name).unlink(missing_ok=True)
     return True
 
 
-def delete_user_documents(user_id: UUID, upload_dir: str) -> int:
+def delete_user_documents(user_id: UUID, upload_dir: str, workspace: Workspace = "people") -> int:
+    documents_table = _documents_table(workspace)
     with get_db_connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                "DELETE FROM uploaded_documents WHERE user_id = %s RETURNING stored_name",
+                f"DELETE FROM {documents_table} WHERE user_id = %s RETURNING stored_name",
                 (user_id,),
             )
             stored_names = [row[0] for row in cursor.fetchall()]
 
-    user_dir = Path(upload_dir) / str(user_id)
+    user_dir = user_upload_directory(upload_dir, user_id, workspace)
     for stored_name in stored_names:
         if Path(stored_name).name == stored_name:
             (user_dir / stored_name).unlink(missing_ok=True)

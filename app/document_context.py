@@ -17,6 +17,7 @@ from pypdf import PdfReader
 from striprtf.striprtf import rtf_to_text
 
 from intake import TEXT_EXTENSIONS, get_user_document
+from workspaces import Workspace
 
 MAX_DOCUMENT_CONTEXT_CHARS = 60_000
 MAX_OFFICE_ARCHIVE_BYTES = 100 * 1024 * 1024
@@ -175,6 +176,7 @@ def build_document_context(
     document_ids: list[UUID],
     upload_dir: str,
     encryption_key: str,
+    workspace: Workspace = "people",
 ) -> tuple[str, list[str]]:
     text_parts = []
     images = []
@@ -182,7 +184,7 @@ def build_document_context(
     total_characters = 0
     filenames = []
     for document_id in dict.fromkeys(document_ids):
-        document = get_user_document(user_id, document_id, upload_dir, encryption_key)
+        document = get_user_document(user_id, document_id, upload_dir, encryption_key, workspace)
         if document is None:
             raise ValueError("A selected file is no longer available")
         filename = document["filename"]
